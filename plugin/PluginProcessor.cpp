@@ -1,0 +1,246 @@
+#include "PluginProcessor.h"
+
+#include <cmath>
+
+#include "PluginEditor.h"
+
+namespace {
+const char* const kKeyNames[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+const int kBarOptions[5] = {1, 2, 4, 8, 16};
+constexpr int kBuiltinScales = epinox::theory::ScaleId::MinorPentatonic + 1;
+
+namespace id {
+const char* const key = "key";
+const char* const scale = "scale";
+const char* const bars = "bars";
+const char* const density = "density";
+const char* const variation = "variation";
+const char* const swing = "swing";
+const char* const octave = "octave";
+const char* const seed = "seed";
+}  // namespace id
+}  // namespace
+
+// Marca "sujo" quando qualquer parametro muda (pode ser chamado da thread de audio).
+class EpinoxProcessor::ParamWatcher final : private juce::AudioProcessorValueTreeState::Listener {
+public:
+    explicit ParamWatcher(EpinoxProcessor& p) : owner_(p) {
+        for (auto* pid : {id::key, id::scale, id::bars, id::density, id::variation, id::swing, id::octave, id::seed})
+            owner_.apvts.addParameterListener(pid, this);
+    }
+    ~ParamWatcher() override {
+        for (auto* pid : {id::key, id::scale, id::bars, id::density, id::variation, id::swing, id::octave, id::seed})
+            owner_.apvts.removeParameterListener(pid, this);
+    }
+
+private:
+    void parameterChanged(const juce::String&, float) override { owner_.dirty_ = true; }
+    EpinoxProcessor& owner_;
+};
+
+juce::AudioProcessorValueTreeState::ParameterLayout EpinoxProcessor::createLayout() {
+    using namespace juce;
+    AudioProcessorValueTreeState::ParameterLayout layout;
+
+    StringArray keys;
+    for (auto* k : kKeyNames) keys.add(k);
+    layout.add(std::make_unique<AudioParameterChoice>(ParameterID{id::key, 1}, "Key", keys, 0));
+
+    StringArray scales;
+    for (int i = 0; i < kBuiltinScales; ++i)
+        scales.add(epinox::theory::ScaleLibrary::instance().get(i).name);
+    layout.add(std::make_unique<AudioParameterChoice>(ParameterID{id::scale, 1}, "Scale", scales,
+                                                      epinox::theory::ScaleId::Minor));
+
+    StringArray bars;
+    for (int b : kBarOptions) bars.add(String(b));
+    layout.add(std::make_unique<AudioParameterChoice>(ParameterID{id::bars, 1}, "Bars", bars, 2));
+
+    layout.add(std::make_unique<AudioParameterFloat>(ParameterID{id::density, 1}, "Density",
+                                                     NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.6f));
+    layout.add(std::make_unique<AudioParameterFloat>(ParameterID{id::variation, 1}, "Variation",
+                                                     NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.3f));
+    layout.add(std::make_unique<AudioParameterFloat>(ParameterID{id::swing, 1}, "Swing",
+                                                     NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.0f));
+    layout.add(std::make_unique<AudioParameterInt>(ParameterID{id::octave, 1}, "Octave", 1, 4, 2));
+    layout.add(std::make_unique<AudioParameterInt>(ParameterID{id::seed, 1}, "Seed", 0, 9999, 1));
+    return layout;
+}
+
+EpinoxProcessor::EpinoxProcessor()
+    : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+      apvts(*this, nullptr, "EPINOX_MIDI_STATE", createLayout()) {
+    watcher_ = std::make_unique<ParamWatcher>(*this);
+    regenerate();
+    startTimerHz(20);
+}
+
+EpinoxProcessor::~EpinoxProcessor() {
+    stopTimer();
+    watcher_.reset();
+}
+
+epinox::gen::GenParams EpinoxProcessor::currentParams() const {
+    epinox::gen::GenParams p;
+    const int key = juce::roundToInt(apvts.getRawParameterValue(id::key)->load());
+    const int scale = juce::roundToInt(apvts.getRawParameterValue(id::scale)->load());
+    const int barsIdx = juce::roundToInt(apvts.getRawParameterValue(id::bars)->load());
+    p.scale = epinox::theory::Scale(key, juce::jlimit(0, kBuiltinScales - 1, scale));
+    p.bars = kBarOptions[juce::jlimit(0, 4, barsIdx)];
+    p.beatsPerBar = 4;
+    p.density = apvts.getRawParameterValue(id::density)->load();
+    p.variation = apvts.getRawParameterValue(id::variation)->load();
+    p.swing = apvts.getRawParameterValue(id::swing)->load();
+    p.octave = juce::roundToInt(apvts.getRawParameterValue(id::octave)->load());
+    p.seed = static_cast<std::uint64_t>(juce::roundToInt(apvts.getRawParameterValue(id::seed)->load()));
+    return p;
+}
+
+void EpinoxProcessor::regenerate() {
+    dirty_ = false;
+    const auto p = currentParams();
+    auto comp = epinox::gen::generateBassAndSub(p, lastBpm_.load());
+    {
+        const juce::SpinLock::ScopedLockType sl(lock_);
+        comp_ = std::move(comp);
+        loopBeats_ = static_cast<double>(p.bars * p.beatsPerBar);
+    }
+    ++generation_;
+}
+
+void EpinoxProcessor::randomizeSeed() {
+    if (auto* prm = apvts.getParameter(id::seed)) {
+        const int value = juce::Random::getSystemRandom().nextInt(10000);
+        prm->beginChangeGesture();
+        prm->setValueNotifyingHost(prm->convertTo0to1(static_cast<float>(value)));
+        prm->endChangeGesture();
+    }
+}
+
+void EpinoxProcessor::timerCallback() {
+    if (dirty_.load()) regenerate();
+}
+
+epinox::midi::Composition EpinoxProcessor::snapshot() const {
+    const juce::SpinLock::ScopedLockType sl(lock_);
+    return comp_;
+}
+
+bool EpinoxProcessor::writeMidiFile(const juce::File& file) const {
+    auto comp = snapshot();
+    comp.bpm = std::clamp(lastBpm_.load(), 20.0, 400.0);
+    try {
+        const auto bytes = epinox::midi::toSmf(comp);
+        file.getParentDirectory().createDirectory();
+        return file.replaceWithData(bytes.data(), bytes.size());
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
+juce::String EpinoxProcessor::describePattern() const {
+    const auto p = currentParams();
+    return juce::String(kKeyNames[p.scale.root()]) + " " + p.scale.def().name + "  |  " + juce::String(p.bars) +
+           " bars  |  seed " + juce::String(static_cast<int>(p.seed));
+}
+
+void EpinoxProcessor::prepareToPlay(double, int) {
+    for (auto& ch : sounding_) ch.fill(false);
+    lastEndPpq_ = -1.0;
+    wasPlaying_ = false;
+}
+
+bool EpinoxProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const {
+    const auto out = layouts.getMainOutputChannelSet();
+    return out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::mono();
+}
+
+void EpinoxProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) {
+    juce::ScopedNoDenormals noDenormals;
+    buffer.clear();   // o plugin nao gera audio
+    midi.clear();     // e um gerador: nao repassa a entrada
+
+    const int numSamples = buffer.getNumSamples();
+    auto releaseAll = [this, &midi]() {
+        for (int ch = 0; ch < 16; ++ch)
+            for (int n = 0; n < 128; ++n)
+                if (sounding_[static_cast<std::size_t>(ch)][static_cast<std::size_t>(n)]) {
+                    midi.addEvent(juce::MidiMessage::noteOff(ch + 1, n), 0);
+                    sounding_[static_cast<std::size_t>(ch)][static_cast<std::size_t>(n)] = false;
+                }
+    };
+
+    bool playing = false;
+    double ppq = 0.0, bpm = 0.0;
+    if (auto* ph = getPlayHead()) {
+        if (auto pos = ph->getPosition()) {
+            playing = pos->getIsPlaying();
+            if (auto b = pos->getBpm()) bpm = *b;
+            if (auto q = pos->getPpqPosition()) ppq = *q; else playing = false;
+        }
+    }
+    if (bpm > 0.0) lastBpm_ = bpm; else bpm = lastBpm_.load();
+
+    if (!playing) {
+        if (wasPlaying_) releaseAll();
+        wasPlaying_ = false;
+        lastEndPpq_ = -1.0;
+        return;
+    }
+
+    const double sr = getSampleRate();
+    if (sr <= 0.0 || bpm <= 0.0) return;
+    const double beatsPerSample = bpm / 60.0 / sr;
+    const double p0 = ppq;
+    const double p1 = p0 + numSamples * beatsPerSample;
+
+    // salto de transporte (loop do host, reposicionamento): silencia o que estava soando
+    if (wasPlaying_ && lastEndPpq_ >= 0.0 && std::abs(p0 - lastEndPpq_) > 1e-3) releaseAll();
+    wasPlaying_ = true;
+    lastEndPpq_ = p1;
+
+    const juce::SpinLock::ScopedTryLockType tl(lock_);
+    if (!tl.isLocked()) return;  // a composicao esta sendo trocada; pula este bloco
+    const double loop = loopBeats_;
+    if (loop <= 0.0) return;
+
+    const auto toSample = [&](double beat) {
+        return juce::jlimit(0, numSamples - 1, static_cast<int>((beat - p0) / beatsPerSample));
+    };
+    const auto kFirst = static_cast<long long>(std::floor(p0 / loop));
+    const auto kLast = static_cast<long long>(std::floor((p1 - 1e-9) / loop));
+
+    for (const auto& track : comp_.tracks) {
+        for (const auto& n : track.notes) {
+            const int ch = juce::jlimit(0, 15, n.channel);
+            for (long long k = kFirst; k <= kLast; ++k) {
+                const double on = static_cast<double>(k) * loop + n.start;
+                const double off = static_cast<double>(k) * loop + std::min(n.end(), loop);
+                if (off >= p0 && off < p1 &&
+                    sounding_[static_cast<std::size_t>(ch)][static_cast<std::size_t>(n.pitch)]) {
+                    midi.addEvent(juce::MidiMessage::noteOff(ch + 1, n.pitch), toSample(off));
+                    sounding_[static_cast<std::size_t>(ch)][static_cast<std::size_t>(n.pitch)] = false;
+                }
+                if (on >= p0 && on < p1) {
+                    midi.addEvent(juce::MidiMessage::noteOn(ch + 1, n.pitch, static_cast<juce::uint8>(n.velocity)),
+                                  toSample(on));
+                    sounding_[static_cast<std::size_t>(ch)][static_cast<std::size_t>(n.pitch)] = true;
+                }
+            }
+        }
+    }
+}
+
+juce::AudioProcessorEditor* EpinoxProcessor::createEditor() { return new EpinoxEditor(*this); }
+
+void EpinoxProcessor::getStateInformation(juce::MemoryBlock& destData) {
+    if (auto xml = apvts.copyState().createXml()) copyXmlToBinary(*xml, destData);
+}
+
+void EpinoxProcessor::setStateInformation(const void* data, int sizeInBytes) {
+    if (auto xml = getXmlFromBinary(data, sizeInBytes))
+        if (xml->hasTagName(apvts.state.getType())) apvts.replaceState(juce::ValueTree::fromXml(*xml));
+    regenerate();
+}
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new EpinoxProcessor(); }

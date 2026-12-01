@@ -1,0 +1,48 @@
+name: build
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash   # para no primeiro comando que falha
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show toolchain
+        run: |
+          cmake --version
+          cmake --help | grep -i "visual studio" || true
+      - name: Get JUCE
+        run: git clone --depth 1 https://github.com/juce-framework/JUCE external/JUCE
+      - name: Core tests (MSVC)
+        run: |
+          cmake -S . -B build-core
+          cmake --build build-core --config Release
+          ctest --test-dir build-core -C Release --output-on-failure
+      - name: Plugin VST3 (JUCE)
+        run: |
+          cmake -S . -B build-plugin -DEPINOX_BUILD_PLUGIN=ON
+          cmake --build build-plugin --config Release --target EpinoxMidi_VST3 --parallel
+      - name: Build installer (Inno Setup)
+        run: |
+          ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          if [ ! -f "$ISCC" ]; then choco install innosetup -y --no-progress; fi
+          export MSYS_NO_PATHCONV=1
+          export MSYS2_ARG_CONV_EXCL="*"
+          "$ISCC" /DBuildDir=build-plugin /DConfig=Release EpinoxMidi.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: epinox-midi-vst3
+          path: |
+            build-plugin/plugin/EpinoxMidi_artefacts/Release/VST3
+            installer-out/EpinoxMidi-Setup.exe
+
+  linux-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Core tests (GCC)
+        run: |
+          cmake -S . -B build-core -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-core
+          ctest --test-dir build-core --output-on-failure

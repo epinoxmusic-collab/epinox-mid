@@ -1,0 +1,7 @@
+build-*/
+external/JUCE/
+installer-out/
+*.vst3
+*.exp
+*.lib
+.vs/

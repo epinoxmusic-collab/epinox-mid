@@ -1,0 +1,63 @@
+#pragma once
+
+#include <juce_audio_utils/juce_audio_utils.h>
+
+#include <functional>
+#include <memory>
+
+#include "PluginProcessor.h"
+
+// Visualizacao dos padroes MIDI (bass e sub bass).
+class PianoRollView final : public juce::Component, private juce::Timer {
+public:
+    explicit PianoRollView(EpinoxProcessor& p);
+    ~PianoRollView() override { stopTimer(); }
+    void paint(juce::Graphics& g) override;
+
+private:
+    void timerCallback() override;
+    EpinoxProcessor& proc_;
+    epinox::midi::Composition comp_;
+    int seenGeneration_ = -1;
+};
+
+// Arraste para uma faixa MIDI do Ableton: cria o clip a partir do .mid.
+class DragHandle final : public juce::Component {
+public:
+    explicit DragHandle(std::function<juce::File()> provider) : provider_(std::move(provider)) {}
+    void paint(juce::Graphics& g) override;
+    void mouseDrag(const juce::MouseEvent& e) override;
+
+private:
+    std::function<juce::File()> provider_;
+};
+
+class EpinoxEditor final : public juce::AudioProcessorEditor {
+public:
+    explicit EpinoxEditor(EpinoxProcessor& p);
+    ~EpinoxEditor() override;
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+
+private:
+    class Look;
+
+    juce::File tempMidiFile() const;
+
+    EpinoxProcessor& proc_;
+    std::unique_ptr<Look> look_;
+
+    juce::ComboBox keyBox_, scaleBox_, barsBox_;
+    juce::Slider density_, variation_, swing_, octave_, seed_;
+    juce::Label keyL_, scaleL_, barsL_, densityL_, variationL_, swingL_, octaveL_, seedL_, status_;
+    juce::TextButton randomizeBtn_{"RANDOMIZE"}, saveBtn_{"SAVE .MID"};
+    DragHandle drag_;
+    PianoRollView roll_;
+
+    using CA = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
+    using SA = juce::AudioProcessorValueTreeState::SliderAttachment;
+    std::unique_ptr<CA> keyA_, scaleA_, barsA_;
+    std::unique_ptr<SA> densityA_, variationA_, swingA_, octaveA_, seedA_;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(EpinoxEditor)
+};
