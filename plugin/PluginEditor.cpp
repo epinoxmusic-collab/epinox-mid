@@ -125,6 +125,8 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     setupLabel(swingL_, "SWING");
     setupLabel(octaveL_, "OCTAVE");
     setupLabel(seedL_, "SEED");
+    setupLabel(genreL_, "GENRE");
+    setupLabel(breathL_, "BREATH");
 
     {
         const char* names[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
@@ -141,7 +143,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
         s.setTextBoxStyle(juce::Slider::TextBoxRight, false, 52, 20);
         addAndMakeVisible(s);
     };
-    for (auto* s : {&density_, &variation_, &swing_, &octave_, &seed_, &arpOcts_})
+    for (auto* s : {&density_, &variation_, &swing_, &octave_, &seed_, &arpOcts_, &breath_})
         setupSlider(*s, juce::Slider::LinearHorizontal);
     seed_.setNumDecimalPlacesToDisplay(0);
     octave_.setNumDecimalPlacesToDisplay(0);
@@ -151,6 +153,31 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     setupLabel(arpOctsL_, "ARP OCTAVES");
     arpDirBox_.addItemList({"Up", "Down", "Up/Down", "Random"}, 1);
     addAndMakeVisible(arpDirBox_);
+
+    // Vertente: ao escolher, aplica o preset dela. Sem ComboBoxAttachment de proposito: o attachment dispara
+    // onChange tambem quando o host/estado salvo muda o parametro, e isso nao pode sobrescrever os controles.
+    for (int g = 0; g < epinox::gen::kGenreCount; ++g)
+        genreBox_.addItem(epinox::gen::genreProfile(static_cast<epinox::gen::Genre>(g)).name, g + 1);
+    genreBox_.setSelectedItemIndex(juce::roundToInt(proc_.apvts.getRawParameterValue("genre")->load()),
+                                   juce::dontSendNotification);
+    genreBox_.onChange = [this] {
+        const int idx = genreBox_.getSelectedItemIndex();
+        if (idx < 0) return;
+        proc_.selectGenre(idx);
+        const auto& pr = epinox::gen::genreProfile(static_cast<epinox::gen::Genre>(idx));
+        status_.setText(juce::String(pr.name) + ": preset aplicado  |  BPM sugerido " + juce::String(pr.bpmMin) +
+                            "-" + juce::String(pr.bpmMax),
+                        juce::dontSendNotification);
+    };
+    addAndMakeVisible(genreBox_);
+
+    leadSeqBtn_.setColour(juce::ToggleButton::textColourId, kNeon);
+    leadSeqBtn_.setColour(juce::ToggleButton::tickColourId, kNeon);
+    leadSeqBtn_.setTooltip("Lead toca todos os passos, sem pausas");
+    addAndMakeVisible(leadSeqBtn_);
+    leadSeqA_ = std::make_unique<BA>(proc_.apvts, "leadSeq", leadSeqBtn_);
+    breathA_ = std::make_unique<SA>(proc_.apvts, "breath", breath_);
+
     for (auto* b : {&leadBtn_, &arpBtn_}) {
         b->setColour(juce::ToggleButton::textColourId, kNeon);
         b->setColour(juce::ToggleButton::tickColourId, kNeon);
@@ -171,7 +198,11 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     octaveA_ = std::make_unique<SA>(proc_.apvts, "octave", octave_);
     seedA_ = std::make_unique<SA>(proc_.apvts, "seed", seed_);
 
-    randomizeBtn_.onClick = [this] { proc_.randomizeSeed(); };
+    newSeedBtn_.onClick = [this] { proc_.randomizeSeed(); };
+    randomizeBtn_.onClick = [this] {
+        proc_.randomizeAll();
+        status_.setText("Randomize: tonalidade, escala e controles sorteados dentro da vertente", juce::dontSendNotification);
+    };
     saveBtn_.onClick = [this] {
         const auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("Epinox");
         auto name = proc_.describePattern().retainCharacters("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 #|");
@@ -180,6 +211,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
         status_.setText(proc_.writeMidiFile(file) ? "Saved: " + file.getFullPathName() : "Could not save file",
                         juce::dontSendNotification);
     };
+    addAndMakeVisible(newSeedBtn_);
     addAndMakeVisible(randomizeBtn_);
     addAndMakeVisible(saveBtn_);
     addAndMakeVisible(drag_);
@@ -189,10 +221,19 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     status_.setColour(juce::Label::textColourId, kDim);
     addAndMakeVisible(status_);
 
-    setSize(760, 640);
+    setSize(760, 720);
+    startTimerHz(5);
 }
 
-EpinoxEditor::~EpinoxEditor() { setLookAndFeel(nullptr); }
+EpinoxEditor::~EpinoxEditor() {
+    stopTimer();
+    setLookAndFeel(nullptr);
+}
+
+void EpinoxEditor::timerCallback() {
+    const int g = juce::roundToInt(proc_.apvts.getRawParameterValue("genre")->load());
+    if (genreBox_.getSelectedItemIndex() != g) genreBox_.setSelectedItemIndex(g, juce::dontSendNotification);
+}
 
 juce::File EpinoxEditor::tempMidiFile() const {
     return juce::File::getSpecialLocation(juce::File::tempDirectory)
@@ -207,7 +248,7 @@ void EpinoxEditor::paint(juce::Graphics& g) {
     g.drawText("EPINOX MIDI", 24, 14, 300, 36, juce::Justification::centredLeft);
     g.setColour(kDim);
     g.setFont(fontOf(12.0f));
-    g.drawText("BASS + SUB + LEAD + ARP GENERATOR   |   v0.2", 24, 48, 400, 18, juce::Justification::centredLeft);
+    g.drawText("BASS + SUB + LEAD + ARP GENERATOR   |   v0.3", 24, 48, 400, 18, juce::Justification::centredLeft);
     g.setColour(kNeon.withAlpha(0.35f));
     g.drawHorizontalLine(74, 24.0f, static_cast<float>(getWidth() - 24));
 
@@ -239,18 +280,21 @@ void EpinoxEditor::resized() {
     place(barsL_, barsBox_, row1);
 
     r.removeFromTop(4);
-    auto row2 = r.removeFromTop(48);  // arp direction + liga/desliga Lead e Arp
-    place(arpDirL_, arpDirBox_, row2.removeFromLeft(w));
+    auto row2 = r.removeFromTop(48);  // vertente, direcao do arp, liga/desliga Lead e Arp
+    const int w4 = row2.getWidth() / 4;
+    place(genreL_, genreBox_, row2.removeFromLeft(w4));
+    place(arpDirL_, arpDirBox_, row2.removeFromLeft(w4));
     {
-        auto a = row2.removeFromLeft(w).reduced(4, 0);
+        auto a = row2.removeFromLeft(w4).reduced(4, 0);
         a.removeFromTop(16);
         leadBtn_.setBounds(a.removeFromTop(26));
         auto b = row2.reduced(4, 0);
         b.removeFromTop(16);
         arpBtn_.setBounds(b.removeFromTop(26));
     }
+    leadSeqBtn_.setBounds(r.removeFromTop(30).reduced(4, 2));
 
-    r.removeFromTop(4);
+    r.removeFromTop(2);
     auto slider = [&r](juce::Label& l, juce::Slider& s) {
         auto a = r.removeFromTop(30);
         l.setBounds(a.removeFromLeft(90));
@@ -259,6 +303,7 @@ void EpinoxEditor::resized() {
     slider(densityL_, density_);
     slider(variationL_, variation_);
     slider(swingL_, swing_);
+    slider(breathL_, breath_);
     slider(octaveL_, octave_);
     slider(seedL_, seed_);
     slider(arpOctsL_, arpOcts_);
@@ -269,7 +314,8 @@ void EpinoxEditor::resized() {
     r.removeFromBottom(6);
     roll_.setBounds(r.withTrimmedTop(18));
 
-    const int bw = buttons.getWidth() / 3;
+    const int bw = buttons.getWidth() / 4;
+    newSeedBtn_.setBounds(buttons.removeFromLeft(bw).reduced(4, 0));
     randomizeBtn_.setBounds(buttons.removeFromLeft(bw).reduced(4, 0));
     saveBtn_.setBounds(buttons.removeFromLeft(bw).reduced(4, 0));
     drag_.setBounds(buttons.reduced(4, 0));

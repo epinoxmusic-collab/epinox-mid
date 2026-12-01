@@ -4,19 +4,21 @@
 #include <cstdint>
 #include <stdexcept>
 
+#include "epinox/Genre.h"
 #include "epinox/Scale.h"
 
 namespace epinox::gen {
 
-enum class ArpDirection : int { Up = 0, Down = 1, UpDown = 2, Random = 3 };
-
 struct GenParams {
+    Genre genre = Genre::Techno;  // define estilo do baixo, taxa do arpejo, densidade do lead e progressoes
     theory::Scale scale{0, theory::ScaleId::Minor};
     int bars = 4;               // 1..64
     int beatsPerBar = 4;        // 1..16
     double density = 0.5;       // 0..1  quantidade de notas
     double variation = 0.3;     // 0..1  quanto o padrao muda entre compassos / sai da tonica
     double swing = 0.0;         // 0..1
+    double breath = 0.0;        // 0..1  chance de pausas ("respiros") no Lead e no Arp; 0 = nenhuma pausa
+    bool leadSequenced = true;  // lead sequenciado: toca todos os passos da grade, sem pausas
     int octave = 2;             // oitava da tonica do baixo (C4 = 60)
     int leadOctave = 4;         // oitava da tonica do lead
     int arpOctave = 4;          // oitava da tonica do arpejo
@@ -30,6 +32,7 @@ struct GenParams {
         if (octave < 0 || octave > 6) throw std::invalid_argument("octave fora de 0..6");
         if (leadOctave < 1 || leadOctave > 6) throw std::invalid_argument("leadOctave fora de 1..6");
         if (arpOctave < 1 || arpOctave > 6) throw std::invalid_argument("arpOctave fora de 1..6");
+        if (breath < 0.0 || breath > 1.0) throw std::invalid_argument("breath fora de 0..1");
         if (arpOctaves < 1 || arpOctaves > 3) throw std::invalid_argument("arpOctaves fora de 1..3");
     }
 };

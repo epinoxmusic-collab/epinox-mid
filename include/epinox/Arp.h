@@ -22,12 +22,13 @@ inline midi::Track generateArp(const GenParams& p, const std::vector<int>& prog)
     if (prog.empty()) throw std::invalid_argument("progressao vazia");
     const double density = std::clamp(p.density, 0.0, 1.0);
     const double variation = std::clamp(p.variation, 0.0, 1.0);
+    const double breath = std::clamp(p.breath, 0.0, 1.0);
     Rng rng(p.seed ^ 0xA2B2C2D2E2F2ULL);
 
     const int n = p.scale.size();
     const int spb = p.beatsPerBar * 4;
     const double barBeats = p.beatsPerBar;
-    const int rate = density > 0.66 ? 1 : 2;  // passos por nota
+    const int rate = density > genreProfile(p.genre).arpSixteenthAbove ? 1 : 2;  // passos por nota
     const int rootMidi = p.scale.rootMidi(p.arpOctave);
 
     midi::Track t;
@@ -61,7 +62,7 @@ inline midi::Track generateArp(const GenParams& p, const std::vector<int>& prog)
 
         std::size_t k = 0;
         for (int s = 0; s < spb; s += rate) {
-            if (s != 0 && rng.chance(variation * 0.25)) continue;  // pausa ocasional (nao avanca a sequencia)
+            if (s != 0 && breath > 0.0 && rng.chance(breath * 0.35)) continue;  // pausa so se o usuario pediu (breath)
             const int degree = (dir == ArpDirection::Random)
                                    ? pool[static_cast<std::size_t>(rng.range(0, static_cast<int>(pool.size()) - 1))]
                                    : seq[k % seq.size()];

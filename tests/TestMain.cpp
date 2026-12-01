@@ -15,6 +15,7 @@
 #include "epinox/MidiFile.h"
 #include "epinox/Motif.h"
 #include "epinox/PitchClassSet.h"
+#include "epinox/Randomize.h"
 #include "epinox/Rhythm.h"
 #include "epinox/Rng.h"
 #include "epinox/Scale.h"
@@ -479,6 +480,210 @@ static void testComposition() {
     CHECK(info.ok && info.tracks == 5 && info.noteOns == static_cast<int>(notes));
 }
 
+static gen::GenParams withGenre(gen::Genre g, double density = 0.6, double variation = 0.0) {
+    gen::GenParams p;
+    p.genre = g;
+    p.bars = 8;
+    p.density = density;
+    p.variation = variation;
+    p.seed = 77;
+    return p;
+}
+
+// "Respiros": sem breath nao pode haver pausas; o lead sequenciado toca todos os passos.
+static void testNoRests() {
+    using gen::Genre;
+    for (int gi = 0; gi < gen::kGenreCount; ++gi) {
+        for (double var : {0.0, 0.5, 1.0}) {
+            for (double dens : {0.2, 0.9}) {
+                auto p = withGenre(static_cast<Genre>(gi), dens, var);
+                p.bars = 8;
+                p.breath = 0.0;
+                p.leadSequenced = true;
+                const auto prog = harmony::progression(p);
+                const double lead = gen::genreProfile(p.genre).arpSixteenthAbove;
+                const double scaled = std::clamp(dens * gen::genreProfile(p.genre).leadDensityScale, 0.0, 1.0);
+                const int rate = scaled > lead ? 1 : 2;
+                const int perBar = 16 / rate;
+                const auto l = gen::generateLead(p, prog);
+                CHECK(static_cast<int>(l.notes.size()) == perBar * p.bars);
+                for (std::size_t i = 0; i < l.notes.size(); ++i)  // grade continua, sem buracos
+                    CHECK(std::abs(l.notes[i].start - static_cast<double>(i) * rate * gen::kStepBeats) < 1e-9);
+                // arp: arpDirection qualquer, variation qualquer => sem pausas
+                const double arpRate = dens > gen::genreProfile(p.genre).arpSixteenthAbove ? 1 : 2;
+                for (int dir = 0; dir < 4; ++dir) {
+                    p.arpDirection = static_cast<gen::ArpDirection>(dir);
+                    const auto a = gen::generateArp(p, prog);
+                    CHECK(static_cast<int>(a.notes.size()) == static_cast<int>(16 / arpRate) * p.bars);
+                    for (std::size_t i = 0; i < a.notes.size(); ++i)
+                        CHECK(std::abs(a.notes[i].start - static_cast<double>(i) * arpRate * gen::kStepBeats) < 1e-9);
+                }
+            }
+        }
+    }
+    // breath > 0 cria pausas, mas nunca no primeiro passo do compasso
+    auto p = withGenre(Genre::Trance, 0.9, 0.0);
+    p.bars = 16; p.breath = 1.0;
+    const auto prog = harmony::progression(p);
+    const auto a = gen::generateArp(p, prog), l = gen::generateLead(p, prog);
+    CHECK(a.notes.size() < 16u * 16u && l.notes.size() < 16u * 16u);
+    for (int bar = 0; bar < p.bars; ++bar) {
+        bool aHas = false, lHas = false;
+        for (const auto& n : a.notes) aHas = aHas || std::abs(n.start - bar * 4.0) < 1e-9;
+        for (const auto& n : l.notes) lHas = lHas || std::abs(n.start - bar * 4.0) < 1e-9;
+        CHECK(aHas && lHas);
+    }
+    p.breath = 0.5;
+    CHECK(gen::generateArp(p, prog).notes.size() > a.notes.size());  // mais breath => menos notas
+    p.breath = 1.5;
+    CHECK(throws([&] { gen::generateArp(p, prog); }));
+    // preset da vertente liga/desliga o lead sequenciado conforme o perfil
+    for (int gi = 0; gi < gen::kGenreCount; ++gi) {
+        const auto g = static_cast<Genre>(gi);
+        CHECK(gen::genreDefaults(gen::GenParams{}, g).leadSequenced == gen::genreProfile(g).leadSequenced);
+    }
+}
+
+static void testGenres() {
+    using gen::Genre;
+    CHECK(gen::kGenreCount == 9);
+    // perfis coerentes
+    for (int gi = 0; gi < gen::kGenreCount; ++gi) {
+        const auto& pr = gen::genreProfile(static_cast<Genre>(gi));
+        CHECK(pr.name != nullptr && std::string(pr.name).size() > 2);
+        CHECK(pr.bpmMin >= 100 && pr.bpmMin < pr.bpmMax && pr.bpmMax <= 160);
+        CHECK(pr.densityMin >= 0.0 && pr.densityMin <= pr.densityMax && pr.densityMax <= 1.0);
+        CHECK(pr.variationMin >= 0.0 && pr.variationMin <= pr.variationMax && pr.variationMax <= 1.0);
+        CHECK(pr.swingMin >= 0.0 && pr.swingMin <= pr.swingMax && pr.swingMax <= 1.0);
+        CHECK(!pr.scales.empty() && !pr.progressions.empty());
+        for (int s : pr.scales) CHECK(s >= 0 && s <= theory::ScaleId::MinorPentatonic);
+        for (int pi : pr.progressions) CHECK(pi >= 0 && pi < 5);
+        CHECK(pr.arpOctaves >= 1 && pr.arpOctaves <= 3 && pr.leadDensityScale > 0.0);
+    }
+    // nomes unicos
+    std::set<std::string> names;
+    for (int gi = 0; gi < gen::kGenreCount; ++gi) names.insert(gen::genreProfile(static_cast<Genre>(gi)).name);
+    CHECK(static_cast<int>(names.size()) == gen::kGenreCount);
+
+    // todas as vertentes geram composicoes validas
+    for (int gi = 0; gi < gen::kGenreCount; ++gi) {
+        for (double dens : {0.0, 0.5, 1.0}) {
+            for (double var : {0.0, 0.8}) {
+                auto p = withGenre(static_cast<Genre>(gi), dens, var);
+                p.swing = 0.4;
+                const auto comp = gen::generateComposition(p, 126.0);
+                CHECK(comp.tracks.size() == 4);
+                for (const auto& t : comp.tracks) CHECK(!t.notes.empty() && monophonic(t));
+                for (const auto& n : comp.tracks[0].notes) CHECK(p.scale.contains(n.pitch));
+                for (const auto& n : comp.tracks[2].notes) CHECK(p.scale.contains(n.pitch));
+                CHECK(parseSmf(midi::toSmf(comp)).ok);
+            }
+        }
+    }
+
+    // estilos de baixo (variation 0 => o padrao do compasso 0 se mantem)
+    auto startsInBar0 = [](const midi::Track& t) {
+        std::vector<int> v;
+        for (const auto& n : t.notes) if (n.start < 4.0) v.push_back(static_cast<int>(std::lround(n.start * 4)));
+        return v;
+    };
+    {   // Rolling: nada cai no tempo (passos 0,4,8,12)
+        for (auto g : {Genre::Minimal, Genre::Trance})
+            for (const auto& n : gen::generateBass(withGenre(g, 0.8)).notes)
+                CHECK(std::fmod(n.start, 1.0) > 1e-9);
+        // e e bem mais denso que o offbeat com a mesma densidade
+        CHECK(gen::generateBass(withGenre(Genre::Minimal, 0.8)).notes.size() >
+              gen::generateBass(withGenre(Genre::Techno, 0.8)).notes.size());
+    }
+    {   // Sparse (deep house) com densidade 0: so metade dos contratempos (a cada 2 tempos)
+        for (const auto& n : gen::generateBass(withGenre(Genre::DeepHouse, 0.0)).notes)
+            CHECK(std::abs(std::fmod(n.start, 2.0) - 0.5) < 1e-9);
+    }
+    {   // Syncopated: mesmo numero de golpes que o euclidiano pedido, e ritmo diferente do techno
+        const auto tribal = gen::generateBass(withGenre(Genre::Tribal, 0.6));
+        const int pulses = std::clamp(static_cast<int>(std::lround(3 + 0.6 * (16 / 2.0 - 2))), 3, 16);
+        CHECK(static_cast<int>(startsInBar0(tribal).size()) == pulses);
+        CHECK(startsInBar0(tribal) != startsInBar0(gen::generateBass(withGenre(Genre::Techno, 0.6))));
+    }
+    {   // padrao do Offbeat do Techno continua com o nucleo nos contratempos
+        const auto s0 = startsInBar0(gen::generateBass(withGenre(Genre::Techno, 0.6)));
+        for (int s : {2, 6, 10, 14}) CHECK(std::count(s0.begin(), s0.end(), s) == 1);
+    }
+    // arp: Trance (limiar 0.5) usa semicolcheias com densidade 0.6; Techno (0.66) usa colcheias
+    {
+        auto pt = withGenre(Genre::Trance, 0.6); pt.bars = 4;
+        auto pn = withGenre(Genre::Techno, 0.6); pn.bars = 4;
+        CHECK(gen::generateArp(pt, harmony::progression(pt)).notes.size() == 4 * 16);
+        CHECK(gen::generateArp(pn, harmony::progression(pn)).notes.size() == 4 * 8);
+    }
+    // lead: Minimal (escala 0.6) toca menos que Melodic Techno (1.1) com a mesma densidade
+    {
+        auto a = withGenre(Genre::Minimal, 0.6), b = withGenre(Genre::MelodicTechno, 0.6);
+        a.leadSequenced = false; b.leadSequenced = false;  // comparacao no modo por frases
+        CHECK(gen::generateLead(a, harmony::progression(a)).notes.size() <
+              gen::generateLead(b, harmony::progression(b)).notes.size());
+    }
+    // progressoes respeitam o subconjunto da vertente
+    {
+        static const int presets[][4] = {{0, 5, 2, 6}, {0, 3, 5, 4}, {0, 6, 5, 6}, {0, 0, 5, 3}, {0, 4, 5, 3}};
+        for (int gi = 0; gi < gen::kGenreCount; ++gi) {
+            for (std::uint64_t seed = 0; seed < 40; ++seed) {
+                auto p = withGenre(static_cast<Genre>(gi));
+                p.seed = seed; p.bars = 4; p.variation = 0.0;
+                const auto prog = harmony::progression(p);
+                bool matches = false;
+                for (int pi : gen::genreProfile(p.genre).progressions) {
+                    bool all = true;
+                    for (int b = 0; b < 4; ++b) all = all && prog[static_cast<std::size_t>(b)] == presets[pi][b] % p.scale.size();
+                    matches = matches || all;
+                }
+                CHECK(matches);
+            }
+        }
+    }
+
+    // randomize: sempre dentro do perfil, valido, deterministico e variado
+    for (int gi = 0; gi < gen::kGenreCount; ++gi) {
+        const auto g = static_cast<Genre>(gi);
+        const auto& pr = gen::genreProfile(g);
+        Rng rng(1000 + static_cast<std::uint64_t>(gi));
+        std::set<int> keys, seeds;
+        std::set<int> scalesSeen;
+        for (int i = 0; i < 300; ++i) {
+            const auto p = gen::randomizeParams(gen::GenParams{}, g, rng);
+            CHECK(p.genre == g);
+            CHECK(p.density >= pr.densityMin - 1e-9 && p.density <= pr.densityMax + 1e-9);
+            CHECK(p.variation >= pr.variationMin - 1e-9 && p.variation <= pr.variationMax + 1e-9);
+            CHECK(p.swing >= pr.swingMin - 1e-9 && p.swing <= pr.swingMax + 1e-9);
+            CHECK(std::find(pr.scales.begin(), pr.scales.end(), p.scale.id()) != pr.scales.end());
+            CHECK(p.scale.root() >= 0 && p.scale.root() < 12);
+            CHECK(p.arpOctaves >= 1 && p.arpOctaves <= 3 && p.seed <= 9999);
+            p.validate();
+            keys.insert(p.scale.root());
+            seeds.insert(static_cast<int>(p.seed));
+            scalesSeen.insert(p.scale.id());
+        }
+        CHECK(keys.size() >= 10);
+        CHECK(seeds.size() >= 250);
+        CHECK(scalesSeen.size() == pr.scales.size());
+        Rng r1(5), r2(5);
+        const auto a = gen::randomizeParams(gen::GenParams{}, g, r1), b = gen::randomizeParams(gen::GenParams{}, g, r2);
+        CHECK(a.seed == b.seed && a.density == b.density && a.scale.root() == b.scale.root() && a.scale.id() == b.scale.id());
+    }
+    // preset: valores centrais do perfil, preservando tonalidade e seed
+    for (int gi = 0; gi < gen::kGenreCount; ++gi) {
+        const auto g = static_cast<Genre>(gi);
+        const auto& pr = gen::genreProfile(g);
+        gen::GenParams base;
+        base.scale = theory::Scale(7, theory::ScaleId::Major);
+        base.seed = 1234;
+        const auto p = gen::genreDefaults(base, g);
+        CHECK(p.scale.root() == 7 && p.seed == 1234 && p.scale.id() == pr.scales.front());
+        CHECK(p.density >= pr.densityMin && p.density <= pr.densityMax);
+        CHECK(p.arpDirection == pr.arpDirection && p.arpOctaves == pr.arpOctaves);
+    }
+}
+
 int main() {
     testRng();
     testPitchClassSet();
@@ -491,6 +696,8 @@ int main() {
     testLead();
     testArp();
     testComposition();
+    testGenres();
+    testNoRests();
     std::printf("%d verificacoes, %d falhas\n", g_checks, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

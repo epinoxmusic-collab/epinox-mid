@@ -16,7 +16,8 @@ inline std::vector<int> progression(const gen::GenParams& p) {
     static const int presets[][4] = {{0, 5, 2, 6}, {0, 3, 5, 4}, {0, 6, 5, 6}, {0, 0, 5, 3}, {0, 4, 5, 3}};
     Rng rng(p.seed ^ 0xC0FFEE1234567ULL);
     const int n = p.scale.size();
-    const auto& base = presets[rng.range(0, 4)];
+    const auto& allowed = gen::genreProfile(p.genre).progressions;
+    const auto& base = presets[allowed[static_cast<std::size_t>(rng.range(0, static_cast<int>(allowed.size()) - 1))]];
     std::vector<int> out;
     out.reserve(static_cast<std::size_t>(p.bars));
     for (int bar = 0; bar < p.bars; ++bar) {

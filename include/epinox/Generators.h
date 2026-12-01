@@ -29,14 +29,45 @@ inline midi::Track generateBass(const GenParams& p) {
     const int spb = p.beatsPerBar * 4;  // passos por compasso
     std::vector<bool> pat(static_cast<std::size_t>(spb), false);
 
-    // Nucleo techno: contratempos (o "e" de cada tempo). Em densidade baixa, parte deles cai.
-    for (int s = 0; s < spb; ++s)
-        if (s % 4 == 2 && (density >= 0.35 || rng.chance(0.5 + density))) pat[static_cast<std::size_t>(s)] = true;
-    // Notas extras distribuidas euclidianamente.
-    const int extras = static_cast<int>(std::lround(density * (spb / 2.0)));
-    const auto eu = rhythm::euclidean(std::min(extras, spb), spb, rng.range(0, spb - 1));
-    for (int s = 0; s < spb; ++s)
-        if (eu[static_cast<std::size_t>(s)]) pat[static_cast<std::size_t>(s)] = true;
+    switch (genreProfile(p.genre).bassStyle) {
+        case BassStyle::Offbeat: {
+            // Nucleo: contratempos (o "e" de cada tempo). Em densidade baixa, parte deles cai.
+            for (int s = 0; s < spb; ++s)
+                if (s % 4 == 2 && (density >= 0.35 || rng.chance(0.5 + density))) pat[static_cast<std::size_t>(s)] = true;
+            // Notas extras distribuidas euclidianamente.
+            const int extras = static_cast<int>(std::lround(density * (spb / 2.0)));
+            const auto eu = rhythm::euclidean(std::min(extras, spb), spb, rng.range(0, spb - 1));
+            for (int s = 0; s < spb; ++s)
+                if (eu[static_cast<std::size_t>(s)]) pat[static_cast<std::size_t>(s)] = true;
+            break;
+        }
+        case BassStyle::Rolling: {
+            // Semicolcheias correndo entre os bumbos: nunca no tempo, sempre no contratempo.
+            for (int s = 0; s < spb; ++s) {
+                if (s % 4 == 2) pat[static_cast<std::size_t>(s)] = true;
+                else if (s % 4 != 0 && rng.chance(0.35 + 0.65 * density)) pat[static_cast<std::size_t>(s)] = true;
+            }
+            break;
+        }
+        case BassStyle::Syncopated: {
+            // Padrao euclidiano deslocado, sem nucleo nos contratempos (swing tribal/afro).
+            const int pulses = std::clamp(static_cast<int>(std::lround(3 + density * (spb / 2.0 - 2))), 3, spb);
+            const auto eu = rhythm::euclidean(pulses, spb, rng.range(0, 3));
+            for (int s = 0; s < spb; ++s)
+                if (eu[static_cast<std::size_t>(s)]) pat[static_cast<std::size_t>(s)] = true;
+            break;
+        }
+        case BassStyle::Sparse: {
+            // Metade dos contratempos (a cada 2 tempos) + poucas notas extras.
+            for (int s = 0; s < spb; ++s)
+                if (s % 8 == 2) pat[static_cast<std::size_t>(s)] = true;
+            const int extras = static_cast<int>(std::lround(density * spb / 4.0));
+            const auto eu = rhythm::euclidean(std::min(extras, spb), spb, rng.range(0, spb - 1));
+            for (int s = 0; s < spb; ++s)
+                if (eu[static_cast<std::size_t>(s)]) pat[static_cast<std::size_t>(s)] = true;
+            break;
+        }
+    }
     if (std::none_of(pat.begin(), pat.end(), [](bool b) { return b; })) pat[0] = true;
 
     const int n = p.scale.size();

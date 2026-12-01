@@ -1,5 +1,7 @@
 // epinox_gen: gera Bass, Sub Bass, Lead e Arp e grava um .mid. Util para testar o core sem DAW.
 // Opcoes extras: --arp-dir up|down|updown|random  --arp-octaves 1..3  --lead 0|1  --arp 0|1
+// Vertentes: --genre "Techno|Melodic Techno|Progressive House|House|Deep House|Tribal|Afro House|Minimal|Trance"
+//   --breath 0..1 (pausas; 0 = nenhuma)  --lead-seq 0|1 (lead sequenciado)  --random 1 (sorteia tudo dentro da vertente)
 // Exemplo: epinox_gen --key F --scale "Minor" --bpm 132 --bars 8 --density 0.6 --seed 7 --out bass.mid
 #include <cstdio>
 #include <cstdlib>
@@ -9,6 +11,7 @@
 
 #include "epinox/Composition.h"
 #include "epinox/MidiFile.h"
+#include "epinox/Randomize.h"
 
 using namespace epinox;
 
@@ -27,7 +30,8 @@ int main(int argc, char** argv) {
         gen::GenParams p;
         std::string key = "C", scale = "Minor", out = "epinox.mid";
         double bpm = 128.0;
-        bool withLead = true, withArp = true;
+        bool withLead = true, withArp = true, randomize = false, leadSeqGiven = false;
+        std::string genreName;
         for (int i = 1; i + 1 < argc; i += 2) {
             const std::string k = argv[i], v = argv[i + 1];
             if (k == "--key") key = v;
@@ -47,6 +51,10 @@ int main(int argc, char** argv) {
                 else if (v == "random") p.arpDirection = gen::ArpDirection::Random;
                 else throw std::invalid_argument("--arp-dir: up|down|updown|random");
             }
+            else if (k == "--genre") genreName = v;
+            else if (k == "--breath") p.breath = std::atof(v.c_str());
+            else if (k == "--lead-seq") { p.leadSequenced = v != "0"; leadSeqGiven = true; }
+            else if (k == "--random") randomize = v != "0";
             else if (k == "--lead") withLead = v != "0";
             else if (k == "--arp") withArp = v != "0";
             else if (k == "--out") out = v;
@@ -55,6 +63,23 @@ int main(int argc, char** argv) {
         const int id = theory::ScaleLibrary::instance().find(scale);
         if (id < 0) throw std::invalid_argument("escala desconhecida: " + scale);
         p.scale = theory::Scale(keyFromName(key), id);
+        if (!genreName.empty()) {
+            int gi = -1;
+            for (int g = 0; g < gen::kGenreCount; ++g)
+                if (genreName == gen::genreProfile(static_cast<gen::Genre>(g)).name) gi = g;
+            if (gi < 0) throw std::invalid_argument("vertente desconhecida: " + genreName);
+            p.genre = static_cast<gen::Genre>(gi);
+            if (!leadSeqGiven) p.leadSequenced = gen::genreProfile(p.genre).leadSequenced;
+        }
+        if (randomize) {
+            const auto seedIn = p.seed;
+            Rng rng(seedIn);
+            const auto bars = p.bars; const auto breath = p.breath;
+            p = gen::randomizeParams(p, p.genre, rng);
+            p.bars = bars; p.breath = breath;
+            std::printf("random: %s %s, density %.2f, variation %.2f, swing %.2f, seed %llu\n", genreName.empty() ? "Techno" : genreName.c_str(),
+                        p.scale.def().name.c_str(), p.density, p.variation, p.swing, static_cast<unsigned long long>(p.seed));
+        }
         const auto comp = gen::generateComposition(p, bpm, withLead, withArp);
         midi::writeSmfFile(comp, out);
         std::printf("%s: %d compassos a %.1f BPM\n", out.c_str(), p.bars, bpm);

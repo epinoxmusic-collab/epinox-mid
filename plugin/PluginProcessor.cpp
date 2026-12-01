@@ -22,10 +22,13 @@ const char* const leadOn = "leadOn";
 const char* const arpOn = "arpOn";
 const char* const arpDir = "arpDir";
 const char* const arpOcts = "arpOcts";
+const char* const genre = "genre";
+const char* const breath = "breath";
+const char* const leadSeq = "leadSeq";
 }  // namespace id
 
 const char* const kAllIds[] = {id::key,  id::scale,  id::bars,   id::density, id::variation, id::swing,
-                               id::octave, id::seed, id::leadOn, id::arpOn,   id::arpDir,    id::arpOcts};
+                               id::octave, id::seed, id::leadOn, id::arpOn,   id::arpDir,    id::arpOcts, id::genre, id::breath, id::leadSeq};
 }  // namespace
 
 // Marca "sujo" quando qualquer parametro muda (pode ser chamado da thread de audio).
@@ -74,6 +77,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout EpinoxProcessor::createLayou
     layout.add(std::make_unique<AudioParameterChoice>(ParameterID{id::arpDir, 1}, "Arp Direction",
                                                       StringArray{"Up", "Down", "Up/Down", "Random"}, 0));
     layout.add(std::make_unique<AudioParameterInt>(ParameterID{id::arpOcts, 1}, "Arp Octaves", 1, 3, 2));
+
+    StringArray genres;
+    for (int g = 0; g < epinox::gen::kGenreCount; ++g)
+        genres.add(epinox::gen::genreProfile(static_cast<epinox::gen::Genre>(g)).name);
+    layout.add(std::make_unique<AudioParameterChoice>(ParameterID{id::genre, 1}, "Genre", genres, 0));
+    layout.add(std::make_unique<AudioParameterFloat>(ParameterID{id::breath, 1}, "Breath",
+                                                     NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.0f));
+    layout.add(std::make_unique<AudioParameterBool>(ParameterID{id::leadSeq, 1}, "Lead Sequenced", true));
     return layout;
 }
 
@@ -106,6 +117,10 @@ epinox::gen::GenParams EpinoxProcessor::currentParams() const {
     p.arpDirection = static_cast<epinox::gen::ArpDirection>(
         juce::jlimit(0, 3, juce::roundToInt(apvts.getRawParameterValue(id::arpDir)->load())));
     p.arpOctaves = juce::jlimit(1, 3, juce::roundToInt(apvts.getRawParameterValue(id::arpOcts)->load()));
+    p.genre = static_cast<epinox::gen::Genre>(juce::jlimit(
+        0, epinox::gen::kGenreCount - 1, juce::roundToInt(apvts.getRawParameterValue(id::genre)->load())));
+    p.breath = apvts.getRawParameterValue(id::breath)->load();
+    p.leadSequenced = apvts.getRawParameterValue(id::leadSeq)->load() > 0.5f;
     return p;
 }
 
@@ -132,6 +147,43 @@ void EpinoxProcessor::randomizeSeed() {
     }
 }
 
+namespace {
+void setPlain(juce::AudioProcessorValueTreeState& s, const char* pid, float plain) {
+    if (auto* prm = s.getParameter(pid)) {
+        prm->beginChangeGesture();
+        prm->setValueNotifyingHost(prm->convertTo0to1(plain));
+        prm->endChangeGesture();
+    }
+}
+}  // namespace
+
+// Aplica no plugin um conjunto de parametros gerado pelo core.
+static void writeParams(juce::AudioProcessorValueTreeState& s, const epinox::gen::GenParams& g, bool withKeyAndSeed) {
+    if (withKeyAndSeed) {
+        setPlain(s, id::key, static_cast<float>(g.scale.root()));
+        setPlain(s, id::seed, static_cast<float>(g.seed));
+    }
+    setPlain(s, id::scale, static_cast<float>(g.scale.id()));
+    setPlain(s, id::density, static_cast<float>(g.density));
+    setPlain(s, id::variation, static_cast<float>(g.variation));
+    setPlain(s, id::swing, static_cast<float>(g.swing));
+    setPlain(s, id::arpDir, static_cast<float>(static_cast<int>(g.arpDirection)));
+    setPlain(s, id::arpOcts, static_cast<float>(g.arpOctaves));
+    setPlain(s, id::leadSeq, g.leadSequenced ? 1.0f : 0.0f);
+}
+
+void EpinoxProcessor::randomizeAll() {
+    epinox::Rng rng(static_cast<std::uint64_t>(juce::Random::getSystemRandom().nextInt64()));
+    const auto cur = currentParams();
+    writeParams(apvts, epinox::gen::randomizeParams(cur, cur.genre, rng), true);  // breath e oitavas ficam como estao
+}
+
+void EpinoxProcessor::selectGenre(int genreIndex) {
+    const auto g = static_cast<epinox::gen::Genre>(juce::jlimit(0, epinox::gen::kGenreCount - 1, genreIndex));
+    setPlain(apvts, id::genre, static_cast<float>(static_cast<int>(g)));
+    writeParams(apvts, epinox::gen::genreDefaults(currentParams(), g), false);  // mantem tonalidade e seed
+}
+
 void EpinoxProcessor::timerCallback() {
     if (dirty_.load()) regenerate();
 }
@@ -155,7 +207,7 @@ bool EpinoxProcessor::writeMidiFile(const juce::File& file) const {
 
 juce::String EpinoxProcessor::describePattern() const {
     const auto p = currentParams();
-    return juce::String(kKeyNames[p.scale.root()]) + " " + p.scale.def().name + "  |  " + juce::String(p.bars) +
+    return juce::String(epinox::gen::genreProfile(p.genre).name) + " " + kKeyNames[p.scale.root()] + " " + p.scale.def().name + "  |  " + juce::String(p.bars) +
            " bars  |  seed " + juce::String(static_cast<int>(p.seed));
 }
 

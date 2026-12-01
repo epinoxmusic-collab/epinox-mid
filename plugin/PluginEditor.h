@@ -32,7 +32,7 @@ private:
     std::function<juce::File()> provider_;
 };
 
-class EpinoxEditor final : public juce::AudioProcessorEditor {
+class EpinoxEditor final : public juce::AudioProcessorEditor, private juce::Timer {
 public:
     explicit EpinoxEditor(EpinoxProcessor& p);
     ~EpinoxEditor() override;
@@ -41,6 +41,7 @@ public:
 
 private:
     class Look;
+    void timerCallback() override;  // mantem a caixa de vertente igual ao parametro (host/estado salvo)
 
     juce::File tempMidiFile() const;
 
@@ -51,10 +52,11 @@ private:
     juce::Slider density_, variation_, swing_, octave_, seed_;
     juce::Label keyL_, scaleL_, barsL_, densityL_, variationL_, swingL_, octaveL_, seedL_, status_;
     juce::ToggleButton leadBtn_{"LEAD"}, arpBtn_{"ARP"};
-    juce::ComboBox arpDirBox_;
-    juce::Slider arpOcts_;
-    juce::Label arpDirL_, arpOctsL_;
-    juce::TextButton randomizeBtn_{"RANDOMIZE"}, saveBtn_{"SAVE .MID"};
+    juce::ToggleButton leadSeqBtn_{"SEQUENCED LEAD"};
+    juce::ComboBox arpDirBox_, genreBox_;
+    juce::Slider arpOcts_, breath_;
+    juce::Label arpDirL_, arpOctsL_, genreL_, breathL_;
+    juce::TextButton newSeedBtn_{"NEW SEED"}, randomizeBtn_{"RANDOMIZE"}, saveBtn_{"SAVE .MID"};
     DragHandle drag_;
     PianoRollView roll_;
 
@@ -62,8 +64,8 @@ private:
     using SA = juce::AudioProcessorValueTreeState::SliderAttachment;
     using BA = juce::AudioProcessorValueTreeState::ButtonAttachment;
     std::unique_ptr<CA> keyA_, scaleA_, barsA_, arpDirA_;
-    std::unique_ptr<SA> densityA_, variationA_, swingA_, octaveA_, seedA_, arpOctsA_;
-    std::unique_ptr<BA> leadA_, arpA_;
+    std::unique_ptr<SA> densityA_, variationA_, swingA_, octaveA_, seedA_, arpOctsA_, breathA_;
+    std::unique_ptr<BA> leadA_, arpA_, leadSeqA_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(EpinoxEditor)
 };

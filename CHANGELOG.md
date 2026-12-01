@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 — 2026-12-01
+Vertentes, Randomize completo e fim das pausas indesejadas.
+- **Sem respiros por padrão:** o Arp fazia pausas sorteadas pela `variation` e o Lead tinha lacunas do ritmo euclidiano, o que quebrava linhas sequenciadas. Agora só existe pausa se o usuário aumentar `BREATH` (padrão 0), e nunca no primeiro passo do compasso.
+- **Lead sequenciado** (`SEQUENCED LEAD`): toca todos os passos da grade (semicolcheias ou colcheias, conforme a densidade), sem nenhuma pausa. Padrão ligado em Techno, Minimal e Trance; desligado nas demais vertentes (lead por frases).
+- **Vertentes** (`Genre.h`): Techno, Melodic Techno, Progressive House, House, Deep House, Tribal, Afro House, Minimal e Trance. Cada uma muda de fato a geração (estilo rítmico do baixo: offbeat, rolling, sincopado ou esparso; taxa do arpejo; densidade do lead; progressões harmônicas) e traz faixas de BPM, densidade, variação, swing e escalas. São aproximações estilizadas, ajustáveis na tabela de `Genre.h`.
+- **Plugin:** seletor de vertente (aplica o preset ao escolher), `RANDOMIZE` (sorteia tonalidade, escala, densidade, variação, swing, direção do arp e seed dentro da vertente), `NEW SEED` (só a seed), `BREATH` e `SEQUENCED LEAD`.
+- **CLI:** `--genre`, `--breath`, `--lead-seq`, `--random`.
+- Testes: ~283 mil verificações (inclui: sem pausas sem breath, grade contínua do lead e do arp, estilos de baixo, randomize dentro do perfil).
+
 ## 0.2.0 — 2026-12-01
 Fase 3: Lead e Arpeggiator.
 - `Harmony.h`: progressão por compasso compartilhada (Lead e Arp leem a mesma harmonia).

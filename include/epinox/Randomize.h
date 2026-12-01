@@ -1,0 +1,50 @@
+// EPINOX MIDI - RANDOMIZE e presets por vertente (sem JUCE, testavel).
+#pragma once
+
+#include <algorithm>
+#include <cmath>
+
+#include "epinox/GenParams.h"
+#include "epinox/Genre.h"
+#include "epinox/Rng.h"
+#include "epinox/Scale.h"
+
+namespace epinox::gen {
+
+namespace detail {
+inline double round2(double v) { return std::round(v * 100.0) / 100.0; }  // passo dos parametros do plugin
+}
+
+// Sorteia tudo que e "musical" dentro do perfil da vertente: tonalidade, escala, densidade, variacao, swing,
+// direcao e oitavas do arpejo e seed. Mantem bars, beatsPerBar e as oitavas do baixo/lead.
+inline GenParams randomizeParams(GenParams base, Genre genre, Rng& rng) {
+    const auto& pr = genreProfile(genre);
+    auto between = [&](double a, double b) { return detail::round2(a + (b - a) * rng.uniform()); };
+    base.genre = genre;
+    base.scale = theory::Scale(rng.range(0, 11),
+                               pr.scales[static_cast<std::size_t>(rng.range(0, static_cast<int>(pr.scales.size()) - 1))]);
+    base.density = between(pr.densityMin, pr.densityMax);
+    base.variation = between(pr.variationMin, pr.variationMax);
+    base.swing = between(pr.swingMin, pr.swingMax);
+    base.arpDirection = rng.chance(0.5) ? pr.arpDirection : static_cast<ArpDirection>(rng.range(0, 3));
+    base.arpOctaves = rng.range(1, 3);
+    base.leadSequenced = pr.leadSequenced;
+    base.seed = static_cast<std::uint64_t>(rng.range(0, 9999));
+    return base;
+}
+
+// Preset da vertente: valores centrais do perfil. Mantem a tonalidade atual e a seed.
+inline GenParams genreDefaults(GenParams base, Genre genre) {
+    const auto& pr = genreProfile(genre);
+    base.genre = genre;
+    base.scale = theory::Scale(base.scale.root(), pr.scales.front());
+    base.density = detail::round2((pr.densityMin + pr.densityMax) / 2.0);
+    base.variation = detail::round2((pr.variationMin + pr.variationMax) / 2.0);
+    base.swing = detail::round2((pr.swingMin + pr.swingMax) / 2.0);
+    base.arpDirection = pr.arpDirection;
+    base.arpOctaves = pr.arpOctaves;
+    base.leadSequenced = pr.leadSequenced;
+    return base;
+}
+
+}  // namespace epinox::gen

@@ -42,7 +42,7 @@ inline bool onBeat(double startInBar) {
 inline midi::Track generateLead(const GenParams& p, const std::vector<int>& prog) {
     p.validate();
     if (prog.empty()) throw std::invalid_argument("progressao vazia");
-    const double density = std::clamp(p.density, 0.0, 1.0);
+    const double density = std::clamp(p.density * genreProfile(p.genre).leadDensityScale, 0.0, 1.0);
     const double variation = std::clamp(p.variation, 0.0, 1.0);
     Rng rng(p.seed ^ 0x1EAD1EAD1EADULL);
 
@@ -52,13 +52,20 @@ inline midi::Track generateLead(const GenParams& p, const std::vector<int>& prog
     const double total = barBeats * p.bars;
     const int root0 = prog[0];
 
-    // ritmo do motivo: euclidiano, sempre com golpe no primeiro passo
-    const int pulses = std::clamp(static_cast<int>(std::lround(2 + density * (spb / 2.0 - 2))), 2, spb);
-    auto pat = rhythm::euclidean(pulses, spb, rng.range(0, spb - 1));
-    pat[0] = true;
+    const double breath = std::clamp(p.breath, 0.0, 1.0);
     std::vector<int> steps;
-    for (int s = 0; s < spb; ++s)
-        if (pat[static_cast<std::size_t>(s)]) steps.push_back(s);
+    if (p.leadSequenced) {
+        // lead sequenciado: toca TODOS os passos da grade (semicolcheias ou colcheias), sem nenhuma pausa
+        const int rate = density > genreProfile(p.genre).arpSixteenthAbove ? 1 : 2;
+        for (int s = 0; s < spb; s += rate) steps.push_back(s);
+    } else {
+        // ritmo do motivo: euclidiano, sempre com golpe no primeiro passo
+        const int pulses = std::clamp(static_cast<int>(std::lround(2 + density * (spb / 2.0 - 2))), 2, spb);
+        auto pat = rhythm::euclidean(pulses, spb, rng.range(0, spb - 1));
+        pat[0] = true;
+        for (int s = 0; s < spb; ++s)
+            if (pat[static_cast<std::size_t>(s)]) steps.push_back(s);
+    }
 
     auto makeMotif = [&](const std::vector<int>& degrees) {
         std::vector<theory::MotifNote> notes;
@@ -127,6 +134,7 @@ inline midi::Track generateLead(const GenParams& p, const std::vector<int>& prog
             while (pitch > 91) pitch -= 12;
             while (pitch < 48) pitch += 12;
             const int step = static_cast<int>(std::lround(mn.start / kStepBeats));
+            if (step != 0 && breath > 0.0 && rng.chance(breath * 0.4)) continue;  // pausa so se o usuario pediu
             midi::Note out;
             out.pitch = pitch;
             out.start = bar * barBeats + mn.start + rhythm::swingOffsetBeats(step, kStepBeats, p.swing);

@@ -6,6 +6,7 @@
 #include <atomic>
 
 #include "epinox/Composition.h"
+#include "epinox/Randomize.h"
 #include "epinox/Midi.h"
 #include "epinox/MidiFile.h"
 
@@ -41,7 +42,9 @@ public:
 
     // --- Geracao (thread de mensagens)
     void regenerate();
-    void randomizeSeed();
+    void randomizeSeed();                  // so a seed (NEW SEED)
+    void randomizeAll();                   // tonalidade, escala, densidade etc. dentro da vertente (RANDOMIZE)
+    void selectGenre(int genreIndex);      // escolhe a vertente e aplica os valores centrais dela aos controles
     epinox::gen::GenParams currentParams() const;
     epinox::midi::Composition snapshot() const;  // copia da composicao atual
     int generation() const { return generation_.load(); }
