@@ -5,18 +5,19 @@ Plugin VST3 (JUCE, C++20) para Ableton Live 12, com um core de teoria musical in
 
 **EPINOX MUSIC TECHNOLOGY** — Technology with purpose. Music without limits.
 
-## Estado (v0.1.0)
+## Estado (v0.2.0)
 | Fase | Módulo | Estado |
 |---|---|---|
 | 1 | MIDI Core (notas, pistas, export SMF) | feito, testado |
 | 1 | Music Theory (escalas extensíveis, PitchClassSet, Motif) | feito, testado |
 | 1 | Rhythm Engine (euclidiano, swing, humanize) | feito, testado |
 | 2 | Bass Generator, Sub Bass Generator | feito (core), testado |
-| 2 | Plugin VST3 instrumento com saída MIDI, piano roll, export/drag `.mid` | compila; **não testado no Ableton** |
-| 3–7 | Lead, Arp, Chords, Pads, Full Composition, inteligência, distribuição | pendente |
+| 2–3 | Plugin VST3 instrumento com saída MIDI, piano roll 4 pistas, export/drag `.mid` | compila e o CI passa; **não testado no Ableton** |
+| 3 | Lead Generator, Arp Generator (+ progressão harmônica compartilhada) | feito (core), testado |
+| 4–7 | Chords, Pads, Full Composition, inteligência, distribuição | pendente |
 
 ## Estrutura
-- `include/epinox/` — core (só headers, C++ padrão): `Midi.h`, `MidiFile.h`, `Rng.h`, `PitchClassSet.h`, `Scale.h`, `Motif.h`, `Rhythm.h`, `Generators.h`
+- `include/epinox/` — core (só headers, C++ padrão): `Midi.h`, `MidiFile.h`, `Rng.h`, `PitchClassSet.h`, `Scale.h`, `Motif.h`, `Rhythm.h`, `GenParams.h`, `Harmony.h`, `Generators.h` (Bass/Sub), `Lead.h`, `Arp.h`, `Composition.h`
 - `tests/TestMain.cpp` — testes do core (`epinox_tests`)
 - `tools/epinox_gen.cpp` — CLI que gera um `.mid` (Bass + Sub) sem DAW
 - `plugin/` — plugin VST3 (JUCE)
@@ -37,12 +38,12 @@ O VST3 sai em `build-plugin/plugin/EpinoxMidi_artefacts/Release/VST3/`. O CI (Gi
 
 ## CLI
 ```
-epinox_gen --key F --scale "Minor" --bpm 132 --bars 8 --density 0.6 --variation 0.4 --seed 7 --out bass.mid
+epinox_gen --key F --scale "Minor" --bpm 132 --bars 8 --density 0.6 --variation 0.4 --arp-dir updown --seed 7 --out demo.mid
 ```
 
 ## Plugin no Ableton
 Instrumento VST3 (o Ableton não abre VST3 declarado como "MIDI effect"). Coloque numa faixa MIDI e, em outra faixa MIDI,
-escolha "MIDI From" = EPINOX MIDI (canal 1 = Bass, canal 2 = Sub). Ou arraste o botão "DRAG MIDI" para uma faixa.
+escolha "MIDI From" = EPINOX MIDI (canal 1 = Bass, 2 = Sub, 3 = Lead, 4 = Arp). Ou arraste o botão "DRAG MIDI" para uma faixa.
 
 ## Interface
-O alvo visual está em `docs/ui-mockup.png`. A v0.1 implementa só o painel Bass/Sub com piano roll; o restante do mockup entra junto com os módulos das fases 3 a 6.
+O alvo visual está em `docs/ui-mockup.png`. A v0.2 implementa o painel Bass/Sub/Lead/Arp com piano roll; o restante do mockup entra junto com os módulos das fases 4 a 6.

@@ -50,14 +50,20 @@ private:
     juce::ComboBox keyBox_, scaleBox_, barsBox_;
     juce::Slider density_, variation_, swing_, octave_, seed_;
     juce::Label keyL_, scaleL_, barsL_, densityL_, variationL_, swingL_, octaveL_, seedL_, status_;
+    juce::ToggleButton leadBtn_{"LEAD"}, arpBtn_{"ARP"};
+    juce::ComboBox arpDirBox_;
+    juce::Slider arpOcts_;
+    juce::Label arpDirL_, arpOctsL_;
     juce::TextButton randomizeBtn_{"RANDOMIZE"}, saveBtn_{"SAVE .MID"};
     DragHandle drag_;
     PianoRollView roll_;
 
     using CA = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using SA = juce::AudioProcessorValueTreeState::SliderAttachment;
-    std::unique_ptr<CA> keyA_, scaleA_, barsA_;
-    std::unique_ptr<SA> densityA_, variationA_, swingA_, octaveA_, seedA_;
+    using BA = juce::AudioProcessorValueTreeState::ButtonAttachment;
+    std::unique_ptr<CA> keyA_, scaleA_, barsA_, arpDirA_;
+    std::unique_ptr<SA> densityA_, variationA_, swingA_, octaveA_, seedA_, arpOctsA_;
+    std::unique_ptr<BA> leadA_, arpA_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(EpinoxEditor)
 };

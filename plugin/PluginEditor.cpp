@@ -3,6 +3,14 @@
 namespace {
 const juce::Colour kBlack(0xff0b0d0c), kGraphite(0xff1a1d1b), kPanel(0xff232724);
 const juce::Colour kNeon(0xff39ff14), kDim(0xff7a8a78), kSub(0xff00c2a8);
+const juce::Colour kLead(0xffffe94d), kArp(0xff4da6ff);
+
+juce::Colour trackColour(const std::string& name) {
+    if (name == "Sub Bass") return kSub;
+    if (name == "Lead") return kLead;
+    if (name == "Arp") return kArp;
+    return kNeon;
+}
 juce::Font fontOf(float h, int style = juce::Font::plain) { return juce::Font(juce::FontOptions(h, style)); }
 }  // namespace
 
@@ -66,7 +74,7 @@ void PianoRollView::paint(juce::Graphics& g) {
     }
     const float rowH = h / static_cast<float>(hi - lo + 1);
     for (std::size_t ti = 0; ti < comp_.tracks.size(); ++ti) {
-        g.setColour((ti == 0 ? kNeon : kSub).withAlpha(0.9f));
+        g.setColour(trackColour(comp_.tracks[ti].name).withAlpha(0.9f));
         for (const auto& n : comp_.tracks[ti].notes) {
             const float x = r.getX() + static_cast<float>(n.start) * pxBeat;
             const float y = r.getBottom() - static_cast<float>(n.pitch - lo + 1) * rowH;
@@ -133,9 +141,26 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
         s.setTextBoxStyle(juce::Slider::TextBoxRight, false, 52, 20);
         addAndMakeVisible(s);
     };
-    for (auto* s : {&density_, &variation_, &swing_, &octave_, &seed_}) setupSlider(*s, juce::Slider::LinearHorizontal);
+    for (auto* s : {&density_, &variation_, &swing_, &octave_, &seed_, &arpOcts_})
+        setupSlider(*s, juce::Slider::LinearHorizontal);
     seed_.setNumDecimalPlacesToDisplay(0);
     octave_.setNumDecimalPlacesToDisplay(0);
+    arpOcts_.setNumDecimalPlacesToDisplay(0);
+
+    setupLabel(arpDirL_, "ARP DIRECTION");
+    setupLabel(arpOctsL_, "ARP OCTAVES");
+    arpDirBox_.addItemList({"Up", "Down", "Up/Down", "Random"}, 1);
+    addAndMakeVisible(arpDirBox_);
+    for (auto* b : {&leadBtn_, &arpBtn_}) {
+        b->setColour(juce::ToggleButton::textColourId, kNeon);
+        b->setColour(juce::ToggleButton::tickColourId, kNeon);
+        b->setColour(juce::ToggleButton::tickDisabledColourId, kDim);
+        addAndMakeVisible(*b);
+    }
+    leadA_ = std::make_unique<BA>(proc_.apvts, "leadOn", leadBtn_);
+    arpA_ = std::make_unique<BA>(proc_.apvts, "arpOn", arpBtn_);
+    arpDirA_ = std::make_unique<CA>(proc_.apvts, "arpDir", arpDirBox_);
+    arpOctsA_ = std::make_unique<SA>(proc_.apvts, "arpOcts", arpOcts_);
 
     keyA_ = std::make_unique<CA>(proc_.apvts, "key", keyBox_);
     scaleA_ = std::make_unique<CA>(proc_.apvts, "scale", scaleBox_);
@@ -164,7 +189,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     status_.setColour(juce::Label::textColourId, kDim);
     addAndMakeVisible(status_);
 
-    setSize(760, 520);
+    setSize(760, 640);
 }
 
 EpinoxEditor::~EpinoxEditor() { setLookAndFeel(nullptr); }
@@ -182,15 +207,20 @@ void EpinoxEditor::paint(juce::Graphics& g) {
     g.drawText("EPINOX MIDI", 24, 14, 300, 36, juce::Justification::centredLeft);
     g.setColour(kDim);
     g.setFont(fontOf(12.0f));
-    g.drawText("BASS + SUB BASS GENERATOR   |   v0.1", 24, 48, 400, 18, juce::Justification::centredLeft);
+    g.drawText("BASS + SUB + LEAD + ARP GENERATOR   |   v0.2", 24, 48, 400, 18, juce::Justification::centredLeft);
     g.setColour(kNeon.withAlpha(0.35f));
     g.drawHorizontalLine(74, 24.0f, static_cast<float>(getWidth() - 24));
 
-    g.setFont(fontOf(11.0f));
-    g.setColour(kNeon);
-    g.drawText("BASS", getWidth() - 160, 90, 60, 14, juce::Justification::centredRight);
-    g.setColour(kSub);
-    g.drawText("SUB", getWidth() - 90, 90, 66, 14, juce::Justification::centredRight);
+    // legenda do piano roll (acima da area do piano roll, ver resized())
+    g.setFont(fontOf(11.0f, juce::Font::bold));
+    const auto legendY = roll_.getY() - 16;
+    int x = getWidth() - 24;
+    const std::pair<const char*, juce::Colour> legend[] = {{"ARP", kArp}, {"LEAD", kLead}, {"SUB", kSub}, {"BASS", kNeon}};
+    for (const auto& [label, colour] : legend) {
+        g.setColour(colour);
+        g.drawText(label, x - 50, legendY, 50, 14, juce::Justification::centredRight);
+        x -= 56;
+    }
 }
 
 void EpinoxEditor::resized() {
@@ -208,7 +238,19 @@ void EpinoxEditor::resized() {
     place(scaleL_, scaleBox_, row1.removeFromLeft(w));
     place(barsL_, barsBox_, row1);
 
-    r.removeFromTop(8);
+    r.removeFromTop(4);
+    auto row2 = r.removeFromTop(48);  // arp direction + liga/desliga Lead e Arp
+    place(arpDirL_, arpDirBox_, row2.removeFromLeft(w));
+    {
+        auto a = row2.removeFromLeft(w).reduced(4, 0);
+        a.removeFromTop(16);
+        leadBtn_.setBounds(a.removeFromTop(26));
+        auto b = row2.reduced(4, 0);
+        b.removeFromTop(16);
+        arpBtn_.setBounds(b.removeFromTop(26));
+    }
+
+    r.removeFromTop(4);
     auto slider = [&r](juce::Label& l, juce::Slider& s) {
         auto a = r.removeFromTop(30);
         l.setBounds(a.removeFromLeft(90));
@@ -219,6 +261,7 @@ void EpinoxEditor::resized() {
     slider(swingL_, swing_);
     slider(octaveL_, octave_);
     slider(seedL_, seed_);
+    slider(arpOctsL_, arpOcts_);
 
     r.removeFromTop(10);
     auto buttons = r.removeFromBottom(34);

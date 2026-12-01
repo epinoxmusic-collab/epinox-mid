@@ -18,19 +18,24 @@ const char* const variation = "variation";
 const char* const swing = "swing";
 const char* const octave = "octave";
 const char* const seed = "seed";
+const char* const leadOn = "leadOn";
+const char* const arpOn = "arpOn";
+const char* const arpDir = "arpDir";
+const char* const arpOcts = "arpOcts";
 }  // namespace id
+
+const char* const kAllIds[] = {id::key,  id::scale,  id::bars,   id::density, id::variation, id::swing,
+                               id::octave, id::seed, id::leadOn, id::arpOn,   id::arpDir,    id::arpOcts};
 }  // namespace
 
 // Marca "sujo" quando qualquer parametro muda (pode ser chamado da thread de audio).
 class EpinoxProcessor::ParamWatcher final : private juce::AudioProcessorValueTreeState::Listener {
 public:
     explicit ParamWatcher(EpinoxProcessor& p) : owner_(p) {
-        for (auto* pid : {id::key, id::scale, id::bars, id::density, id::variation, id::swing, id::octave, id::seed})
-            owner_.apvts.addParameterListener(pid, this);
+        for (auto* pid : kAllIds) owner_.apvts.addParameterListener(pid, this);
     }
     ~ParamWatcher() override {
-        for (auto* pid : {id::key, id::scale, id::bars, id::density, id::variation, id::swing, id::octave, id::seed})
-            owner_.apvts.removeParameterListener(pid, this);
+        for (auto* pid : kAllIds) owner_.apvts.removeParameterListener(pid, this);
     }
 
 private:
@@ -64,6 +69,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout EpinoxProcessor::createLayou
                                                      NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.0f));
     layout.add(std::make_unique<AudioParameterInt>(ParameterID{id::octave, 1}, "Octave", 1, 4, 2));
     layout.add(std::make_unique<AudioParameterInt>(ParameterID{id::seed, 1}, "Seed", 0, 9999, 1));
+    layout.add(std::make_unique<AudioParameterBool>(ParameterID{id::leadOn, 1}, "Lead", true));
+    layout.add(std::make_unique<AudioParameterBool>(ParameterID{id::arpOn, 1}, "Arp", true));
+    layout.add(std::make_unique<AudioParameterChoice>(ParameterID{id::arpDir, 1}, "Arp Direction",
+                                                      StringArray{"Up", "Down", "Up/Down", "Random"}, 0));
+    layout.add(std::make_unique<AudioParameterInt>(ParameterID{id::arpOcts, 1}, "Arp Octaves", 1, 3, 2));
     return layout;
 }
 
@@ -93,13 +103,18 @@ epinox::gen::GenParams EpinoxProcessor::currentParams() const {
     p.swing = apvts.getRawParameterValue(id::swing)->load();
     p.octave = juce::roundToInt(apvts.getRawParameterValue(id::octave)->load());
     p.seed = static_cast<std::uint64_t>(juce::roundToInt(apvts.getRawParameterValue(id::seed)->load()));
+    p.arpDirection = static_cast<epinox::gen::ArpDirection>(
+        juce::jlimit(0, 3, juce::roundToInt(apvts.getRawParameterValue(id::arpDir)->load())));
+    p.arpOctaves = juce::jlimit(1, 3, juce::roundToInt(apvts.getRawParameterValue(id::arpOcts)->load()));
     return p;
 }
 
 void EpinoxProcessor::regenerate() {
     dirty_ = false;
     const auto p = currentParams();
-    auto comp = epinox::gen::generateBassAndSub(p, lastBpm_.load());
+    const bool withLead = apvts.getRawParameterValue(id::leadOn)->load() > 0.5f;
+    const bool withArp = apvts.getRawParameterValue(id::arpOn)->load() > 0.5f;
+    auto comp = epinox::gen::generateComposition(p, lastBpm_.load(), withLead, withArp);
     {
         const juce::SpinLock::ScopedLockType sl(lock_);
         comp_ = std::move(comp);

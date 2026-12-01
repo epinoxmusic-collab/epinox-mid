@@ -8,7 +8,9 @@
 #include <string>
 #include <vector>
 
+#include "epinox/Composition.h"
 #include "epinox/Generators.h"
+#include "epinox/Harmony.h"
 #include "epinox/Midi.h"
 #include "epinox/MidiFile.h"
 #include "epinox/Motif.h"
@@ -324,6 +326,159 @@ static void testGenerators() {
     CHECK(info.noteOns == static_cast<int>(comp.tracks[0].notes.size() + comp.tracks[1].notes.size()));
 }
 
+static std::set<int> chordPcs(const gen::GenParams& p, int rootDegree, int voices) {
+    auto v = harmony::chordPitchClasses(p, rootDegree, voices);
+    return std::set<int>(v.begin(), v.end());
+}
+
+static void testHarmony() {
+    gen::GenParams p;
+    p.bars = 16;
+    const auto prog = harmony::progression(p);
+    CHECK(prog.size() == 16);
+    for (int d : prog) CHECK(d >= 0 && d < p.scale.size());
+    CHECK(prog == harmony::progression(p));                       // determinismo
+    CHECK(prog[0] == 0 && prog[4] == 0 && prog[8] == 0);          // cada frase comeca na tonica
+    CHECK((harmony::chordDegrees(0) == std::vector<int>{0, 2, 4}));
+    CHECK((chordPcs(gen::GenParams{}, 0, 3) == std::set<int>{0, 3, 7}));  // C menor: C Eb G
+    gen::GenParams pent;
+    pent.scale = theory::Scale(0, theory::ScaleId::Pentatonic);
+    for (int d : harmony::progression(pent)) CHECK(d >= 0 && d < 5);
+}
+
+static void testLead() {
+    using namespace theory;
+    for (int scaleId = 0; scaleId <= ScaleId::MinorPentatonic; ++scaleId) {
+        for (int root : {0, 4, 9}) {
+            for (double dens : {0.0, 0.5, 1.0}) {
+                for (double sw : {0.0, 0.7}) {
+                    gen::GenParams p;
+                    p.scale = Scale(root, scaleId);
+                    p.bars = 8; p.density = dens; p.variation = 0.6; p.swing = sw;
+                    p.seed = 300 + static_cast<std::uint64_t>(scaleId * 17 + root);
+                    const auto prog = harmony::progression(p);
+                    const auto lead = gen::generateLead(p, prog);
+                    CHECK(!lead.notes.empty());
+                    CHECK(monophonic(lead));
+                    const double total = p.bars * p.beatsPerBar;
+                    for (const auto& n : lead.notes) {
+                        CHECK(p.scale.contains(n.pitch));
+                        CHECK(n.pitch >= 48 && n.pitch <= 91);
+                        CHECK(n.start >= 0.0 && n.end() <= total + 1e-9);
+                        CHECK(n.velocity >= 1 && n.velocity <= 127 && n.channel == 2);
+                        // nos tempos fortes (sem swing) so tons do acorde do compasso
+                        const double inBar = std::fmod(n.start, static_cast<double>(p.beatsPerBar));
+                        if (std::abs(inBar - std::round(inBar)) < 1e-9) {
+                            const auto bar = static_cast<std::size_t>(n.start / p.beatsPerBar);
+                            CHECK(chordPcs(p, prog[bar], 3).count(n.pitch % 12) == 1);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    gen::GenParams p;
+    p.bars = 8; p.density = 0.6; p.variation = 0.5; p.seed = 11;
+    const auto prog = harmony::progression(p);
+    const auto a = gen::generateLead(p, prog), b = gen::generateLead(p, prog);
+    bool same = a.notes.size() == b.notes.size();
+    for (std::size_t i = 0; same && i < a.notes.size(); ++i)
+        same = a.notes[i].pitch == b.notes[i].pitch && a.notes[i].start == b.notes[i].start;
+    CHECK(same);
+    p.seed = 12;
+    const auto c = gen::generateLead(p, harmony::progression(p));
+    bool differs = a.notes.size() != c.notes.size();
+    for (std::size_t i = 0; !differs && i < a.notes.size(); ++i)
+        differs = a.notes[i].pitch != c.notes[i].pitch || a.notes[i].start != c.notes[i].start;
+    CHECK(differs);
+    // densidade maior => mais notas
+    gen::GenParams lo = p, hi = p;
+    lo.density = 0.0; hi.density = 1.0;
+    CHECK(gen::generateLead(hi, harmony::progression(hi)).notes.size() > gen::generateLead(lo, harmony::progression(lo)).notes.size());
+    // o motivo se repete: com variation 0 o compasso 0 e o 4 tem o mesmo ritmo
+    gen::GenParams r = p;
+    r.variation = 0.0; r.bars = 8;
+    const auto lr = gen::generateLead(r, harmony::progression(r));
+    std::vector<double> rhythm0, rhythm4;
+    for (const auto& n : lr.notes) {
+        if (n.start < 4.0) rhythm0.push_back(n.start);
+        else if (n.start >= 16.0 && n.start < 20.0) rhythm4.push_back(n.start - 16.0);
+    }
+    CHECK(rhythm0 == rhythm4);
+    CHECK(throws([&] { gen::generateLead(p, {}); }));
+}
+
+static void testArp() {
+    using namespace theory;
+    for (int scaleId = 0; scaleId <= ScaleId::MinorPentatonic; ++scaleId) {
+        for (int root : {0, 5, 11}) {
+            for (int dir = 0; dir < 4; ++dir) {
+                for (double sw : {0.0, 0.8}) {
+                    gen::GenParams p;
+                    p.scale = Scale(root, scaleId);
+                    p.bars = 8; p.density = 0.8; p.variation = 0.5; p.swing = sw;
+                    p.arpDirection = static_cast<gen::ArpDirection>(dir);
+                    p.arpOctaves = 1 + dir % 3;
+                    p.seed = 500 + static_cast<std::uint64_t>(scaleId * 13 + root);
+                    const auto prog = harmony::progression(p);
+                    const auto arp = gen::generateArp(p, prog);
+                    CHECK(!arp.notes.empty() && monophonic(arp));
+                    const double total = p.bars * p.beatsPerBar;
+                    for (const auto& n : arp.notes) {
+                        const auto bar = static_cast<std::size_t>(n.start / p.beatsPerBar);
+                        CHECK(chordPcs(p, prog[bar], 4).count(n.pitch % 12) == 1);  // so tons do acorde
+                        CHECK(n.pitch >= 24 && n.pitch <= 108 && n.channel == 3);
+                        CHECK(n.end() <= total + 1e-9 && n.velocity >= 1 && n.velocity <= 127);
+                    }
+                }
+            }
+        }
+    }
+    // direcoes e taxa (variation 0 => sem pausas nem inversoes)
+    gen::GenParams p;
+    p.bars = 4; p.variation = 0.0; p.arpOctaves = 2; p.density = 0.9;
+    const auto prog = harmony::progression(p);
+    p.arpDirection = gen::ArpDirection::Up;
+    const auto up = gen::generateArp(p, prog);
+    CHECK(up.notes.size() == 4 * 16);                       // semicolcheias
+    for (std::size_t i = 1; i < up.notes.size(); ++i) {
+        const bool sameBar = std::floor(up.notes[i].start / 4) == std::floor(up.notes[i - 1].start / 4);
+        if (sameBar && i % 8 != 0) CHECK(up.notes[i].pitch > up.notes[i - 1].pitch);  // 8 vozes por ciclo
+    }
+    p.arpDirection = gen::ArpDirection::Down;
+    const auto down = gen::generateArp(p, prog);
+    for (std::size_t i = 1; i < down.notes.size(); ++i) {
+        const bool sameBar = std::floor(down.notes[i].start / 4) == std::floor(down.notes[i - 1].start / 4);
+        if (sameBar && i % 8 != 0) CHECK(down.notes[i].pitch < down.notes[i - 1].pitch);
+    }
+    p.density = 0.3;
+    CHECK(gen::generateArp(p, prog).notes.size() == 4 * 8);  // colcheias
+    // determinismo
+    p.arpDirection = gen::ArpDirection::Random; p.variation = 0.4;
+    const auto a = gen::generateArp(p, prog), b = gen::generateArp(p, prog);
+    bool same = a.notes.size() == b.notes.size();
+    for (std::size_t i = 0; same && i < a.notes.size(); ++i)
+        same = a.notes[i].pitch == b.notes[i].pitch && a.notes[i].start == b.notes[i].start;
+    CHECK(same);
+    gen::GenParams bad = p;
+    bad.arpOctaves = 4;
+    CHECK(throws([&] { gen::generateArp(bad, prog); }));
+}
+
+static void testComposition() {
+    gen::GenParams p;
+    p.bars = 8; p.seed = 21;
+    const auto full = gen::generateComposition(p, 130.0);
+    CHECK(full.tracks.size() == 4);
+    CHECK(full.tracks[0].name == "Bass" && full.tracks[1].name == "Sub Bass" && full.tracks[2].name == "Lead" && full.tracks[3].name == "Arp");
+    CHECK(gen::generateComposition(p, 130.0, false, false).tracks.size() == 2);
+    CHECK(gen::generateComposition(p, 130.0, true, false).tracks.size() == 3);
+    std::size_t notes = 0;
+    for (const auto& t : full.tracks) notes += t.notes.size();
+    const auto info = parseSmf(midi::toSmf(full));
+    CHECK(info.ok && info.tracks == 5 && info.noteOns == static_cast<int>(notes));
+}
+
 int main() {
     testRng();
     testPitchClassSet();
@@ -332,6 +487,10 @@ int main() {
     testMotif();
     testMidiFile();
     testGenerators();
+    testHarmony();
+    testLead();
+    testArp();
+    testComposition();
     std::printf("%d verificacoes, %d falhas\n", g_checks, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

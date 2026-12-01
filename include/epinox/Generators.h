@@ -8,31 +8,13 @@
 #include <stdexcept>
 #include <vector>
 
+#include "epinox/GenParams.h"
 #include "epinox/Midi.h"
 #include "epinox/Rhythm.h"
 #include "epinox/Rng.h"
 #include "epinox/Scale.h"
 
 namespace epinox::gen {
-
-struct GenParams {
-    theory::Scale scale{0, theory::ScaleId::Minor};
-    int bars = 4;               // 1..64
-    int beatsPerBar = 4;        // 1..16
-    double density = 0.5;       // 0..1  quantidade de notas
-    double variation = 0.3;     // 0..1  quanto o padrao muda entre compassos / sai da tonica
-    double swing = 0.0;         // 0..1
-    int octave = 2;             // oitava da tonica do baixo (C4 = 60)
-    std::uint64_t seed = 1;
-
-    void validate() const {
-        if (bars < 1 || bars > 64) throw std::invalid_argument("bars fora de 1..64");
-        if (beatsPerBar < 1 || beatsPerBar > 16) throw std::invalid_argument("beatsPerBar fora de 1..16");
-        if (octave < 0 || octave > 6) throw std::invalid_argument("octave fora de 0..6");
-    }
-};
-
-inline constexpr double kStepBeats = 0.25;  // grade de semicolcheias
 
 namespace detail {
 struct Hit { double start; int degree; int velocity; };

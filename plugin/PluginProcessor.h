@@ -5,7 +5,7 @@
 #include <array>
 #include <atomic>
 
-#include "epinox/Generators.h"
+#include "epinox/Composition.h"
 #include "epinox/Midi.h"
 #include "epinox/MidiFile.h"
 

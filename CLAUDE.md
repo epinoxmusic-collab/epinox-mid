@@ -6,4 +6,4 @@
 - O plugin deve continuar sendo instrumento VST3 (`IS_SYNTH TRUE`); efeito MIDI não abre no Ableton Live 12.
 - Registre mudanças em `CHANGELOG.md`. Não marque como concluído o que não foi testado.
 - JUCE vem de `external/JUCE` (clonado pelo CI, fora do git).
-- Alvo visual da interface: `docs/ui-mockup.png` (menu lateral com os módulos, Full Composition Engine, controles Key/Scale/BPM/Genre/Mood/Complexity/Groove/Density/Variation/Length, piano roll multipista, transporte, Export/Import MIDI). A UI atual (v0.1) é só Bass+Sub; evoluir em direção ao mockup conforme os módulos forem entregues.
+- Alvo visual da interface: `docs/ui-mockup.png` (menu lateral com os módulos, Full Composition Engine, controles Key/Scale/BPM/Genre/Mood/Complexity/Groove/Density/Variation/Length, piano roll multipista, transporte, Export/Import MIDI). A UI atual (v0.2) cobre Bass, Sub, Lead e Arp; evoluir em direção ao mockup conforme os módulos forem entregues.
