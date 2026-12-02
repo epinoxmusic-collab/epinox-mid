@@ -3,12 +3,14 @@
 namespace {
 const juce::Colour kBlack(0xff0b0d0c), kGraphite(0xff1a1d1b), kPanel(0xff232724);
 const juce::Colour kNeon(0xff39ff14), kDim(0xff7a8a78), kSub(0xff00c2a8);
-const juce::Colour kLead(0xffffe94d), kArp(0xff4da6ff);
+const juce::Colour kLead(0xffffe94d), kArp(0xff4da6ff), kChords(0xffff7a59), kPads(0xffb28dff);
 
 juce::Colour trackColour(const std::string& name) {
     if (name == "Sub Bass") return kSub;
     if (name == "Lead") return kLead;
     if (name == "Arp") return kArp;
+    if (name == "Chords") return kChords;
+    if (name == "Pads") return kPads;
     return kNeon;
 }
 juce::Font fontOf(float h, int style = juce::Font::plain) { return juce::Font(juce::FontOptions(h, style)); }
@@ -127,6 +129,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     setupLabel(seedL_, "SEED");
     setupLabel(genreL_, "GENRE");
     setupLabel(breathL_, "BREATH");
+    setupLabel(tensionL_, "TENSION");
 
     {
         const char* names[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
@@ -143,7 +146,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
         s.setTextBoxStyle(juce::Slider::TextBoxRight, false, 52, 20);
         addAndMakeVisible(s);
     };
-    for (auto* s : {&density_, &variation_, &swing_, &octave_, &seed_, &arpOcts_, &breath_})
+    for (auto* s : {&density_, &variation_, &swing_, &octave_, &seed_, &arpOcts_, &breath_, &tension_})
         setupSlider(*s, juce::Slider::LinearHorizontal);
     seed_.setNumDecimalPlacesToDisplay(0);
     octave_.setNumDecimalPlacesToDisplay(0);
@@ -171,10 +174,15 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     };
     addAndMakeVisible(genreBox_);
 
-    leadSeqBtn_.setColour(juce::ToggleButton::textColourId, kNeon);
-    leadSeqBtn_.setColour(juce::ToggleButton::tickColourId, kNeon);
+    for (auto* b : {&leadSeqBtn_, &chordsBtn_, &padsBtn_}) {
+        b->setColour(juce::ToggleButton::textColourId, kNeon);
+        b->setColour(juce::ToggleButton::tickColourId, kNeon);
+        addAndMakeVisible(*b);
+    }
     leadSeqBtn_.setTooltip("Lead toca todos os passos, sem pausas");
-    addAndMakeVisible(leadSeqBtn_);
+    chordsA_ = std::make_unique<BA>(proc_.apvts, "chordsOn", chordsBtn_);
+    padsA_ = std::make_unique<BA>(proc_.apvts, "padsOn", padsBtn_);
+    tensionA_ = std::make_unique<SA>(proc_.apvts, "tension", tension_);
     leadSeqA_ = std::make_unique<BA>(proc_.apvts, "leadSeq", leadSeqBtn_);
     breathA_ = std::make_unique<SA>(proc_.apvts, "breath", breath_);
 
@@ -221,7 +229,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     status_.setColour(juce::Label::textColourId, kDim);
     addAndMakeVisible(status_);
 
-    setSize(760, 720);
+    setSize(760, 780);
     startTimerHz(5);
 }
 
@@ -248,7 +256,7 @@ void EpinoxEditor::paint(juce::Graphics& g) {
     g.drawText("EPINOX MIDI", 24, 14, 300, 36, juce::Justification::centredLeft);
     g.setColour(kDim);
     g.setFont(fontOf(12.0f));
-    g.drawText("BASS + SUB + LEAD + ARP GENERATOR   |   v0.3", 24, 48, 400, 18, juce::Justification::centredLeft);
+    g.drawText("BASS + SUB + LEAD + ARP + CHORDS + PADS   |   v0.4", 24, 48, 400, 18, juce::Justification::centredLeft);
     g.setColour(kNeon.withAlpha(0.35f));
     g.drawHorizontalLine(74, 24.0f, static_cast<float>(getWidth() - 24));
 
@@ -256,7 +264,8 @@ void EpinoxEditor::paint(juce::Graphics& g) {
     g.setFont(fontOf(11.0f, juce::Font::bold));
     const auto legendY = roll_.getY() - 16;
     int x = getWidth() - 24;
-    const std::pair<const char*, juce::Colour> legend[] = {{"ARP", kArp}, {"LEAD", kLead}, {"SUB", kSub}, {"BASS", kNeon}};
+    const std::pair<const char*, juce::Colour> legend[] = {{"PADS", kPads}, {"CHORDS", kChords}, {"ARP", kArp},
+                                                           {"LEAD", kLead}, {"SUB", kSub}, {"BASS", kNeon}};
     for (const auto& [label, colour] : legend) {
         g.setColour(colour);
         g.drawText(label, x - 50, legendY, 50, 14, juce::Justification::centredRight);
@@ -292,7 +301,13 @@ void EpinoxEditor::resized() {
         b.removeFromTop(16);
         arpBtn_.setBounds(b.removeFromTop(26));
     }
-    leadSeqBtn_.setBounds(r.removeFromTop(30).reduced(4, 2));
+    {
+        auto row3 = r.removeFromTop(30);  // sequenced lead, chords, pads
+        const int w3 = row3.getWidth() / 3;
+        leadSeqBtn_.setBounds(row3.removeFromLeft(w3).reduced(4, 2));
+        chordsBtn_.setBounds(row3.removeFromLeft(w3).reduced(4, 2));
+        padsBtn_.setBounds(row3.reduced(4, 2));
+    }
 
     r.removeFromTop(2);
     auto slider = [&r](juce::Label& l, juce::Slider& s) {
@@ -304,6 +319,7 @@ void EpinoxEditor::resized() {
     slider(variationL_, variation_);
     slider(swingL_, swing_);
     slider(breathL_, breath_);
+    slider(tensionL_, tension_);
     slider(octaveL_, octave_);
     slider(seedL_, seed_);
     slider(arpOctsL_, arpOcts_);

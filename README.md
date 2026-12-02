@@ -5,7 +5,7 @@ Plugin VST3 (JUCE, C++20) para Ableton Live 12, com um core de teoria musical in
 
 **EPINOX MUSIC TECHNOLOGY** — Technology with purpose. Music without limits.
 
-## Estado (v0.3.0)
+## Estado (v0.4.0)
 | Fase | Módulo | Estado |
 |---|---|---|
 | 1 | MIDI Core (notas, pistas, export SMF) | feito, testado |
@@ -15,10 +15,11 @@ Plugin VST3 (JUCE, C++20) para Ableton Live 12, com um core de teoria musical in
 | 2–3 | Plugin VST3 instrumento com saída MIDI, piano roll 4 pistas, export/drag `.mid` | compila e o CI passa; **não testado no Ableton** |
 | 3 | Lead Generator, Arp Generator (+ progressão harmônica compartilhada) | feito (core), testado |
 | 3+ | Vertentes (9), Randomize por vertente, lead sequenciado, BREATH | feito (core), testado |
-| 4–7 | Chords, Pads, Full Composition, inteligência, distribuição | pendente |
+| 4 | Chord Generator, Pad Generator (condução de vozes, tensão/resolução) | feito (core), testado |
+| 5–7 | Full Composition Engine (baixo seguindo a harmonia), inteligência, distribuição | pendente |
 
 ## Estrutura
-- `include/epinox/` — core (só headers, C++ padrão): `Midi.h`, `MidiFile.h`, `Rng.h`, `PitchClassSet.h`, `Scale.h`, `Motif.h`, `Rhythm.h`, `GenParams.h`, `Harmony.h`, `Genre.h`, `Randomize.h`, `Generators.h` (Bass/Sub), `Lead.h`, `Arp.h`, `Composition.h`
+- `include/epinox/` — core (só headers, C++ padrão): `Midi.h`, `MidiFile.h`, `Rng.h`, `PitchClassSet.h`, `Scale.h`, `Motif.h`, `Rhythm.h`, `GenParams.h`, `Harmony.h`, `Genre.h`, `Randomize.h`, `Generators.h` (Bass/Sub), `Lead.h`, `Arp.h`, `Chords.h` (Chords/Pads), `Composition.h`
 - `tests/TestMain.cpp` — testes do core (`epinox_tests`)
 - `tools/epinox_gen.cpp` — CLI que gera um `.mid` (Bass + Sub) sem DAW
 - `plugin/` — plugin VST3 (JUCE)
@@ -45,7 +46,7 @@ epinox_gen --genre Trance --random 1 --bars 8 --seed 5 --out trance.mid
 
 ## Plugin no Ableton
 Instrumento VST3 (o Ableton não abre VST3 declarado como "MIDI effect"). Coloque numa faixa MIDI e, em outra faixa MIDI,
-escolha "MIDI From" = EPINOX MIDI (canal 1 = Bass, 2 = Sub, 3 = Lead, 4 = Arp). Ou arraste o botão "DRAG MIDI" para uma faixa.
+escolha "MIDI From" = EPINOX MIDI (canal 1 = Bass, 2 = Sub, 3 = Lead, 4 = Arp, 5 = Chords, 6 = Pads). Ou arraste o botão "DRAG MIDI" para uma faixa.
 
 ## Interface
-O alvo visual está em `docs/ui-mockup.png`. A v0.3 implementa o painel Bass/Sub/Lead/Arp com vertentes, randomize e piano roll; o restante do mockup entra junto com os módulos das fases 4 a 6.
+O alvo visual está em `docs/ui-mockup.png`. A v0.4 implementa o painel Bass/Sub/Lead/Arp/Chords/Pads com vertentes, randomize e piano roll; o restante do mockup entra junto com os módulos das fases 5 e 6.

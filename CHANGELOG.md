@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 — 2026-12-02
+Fase 4: Chords e Pads.
+- `Chords.h`: **Chord Generator** com condução de vozes (a cada compasso escolhe a inversão e a oitava que menos movem as notas em relação ao acorde anterior) e ritmo por vertente: `Offbeat` (stabs nos contratempos), `Stabs` (euclidiano sincopado) ou `Sustained` (dois acordes longos por compasso). O padrão é fixo em todos os compassos, sem pausas sorteadas.
+- **Pad Generator**: um acorde aberto por compasso (a segunda voz sobe uma oitava), sustentado o compasso inteiro, sem pausas entre acordes.
+- **Tensão e resolução** (`TENSION`): o início de cada frase de 4 compassos é uma tríade (repouso) e a tensão cresce (sétima, nona) até o último compasso, que leva ao repouso da frase seguinte.
+- Chords e Pads leem a mesma progressão que Lead e Arp. Canais MIDI: Chords = 5, Pads = 6.
+- Plugin: liga/desliga Chords e Pads, slider `TENSION`, piano roll com 6 cores. CLI: `--chords`, `--pads`, `--tension`.
+- Testes: ~464 mil verificações. Quebrei de propósito a condução de vozes e a regra de resolução e os testes falharam (19 e 216 falhas), então cobrem esses comportamentos.
+- Não testado no Ableton: o plugin compila e o CI passa.
+
 ## 0.3.0 — 2026-12-01
 Vertentes, Randomize completo e fim das pausas indesejadas.
 - **Sem respiros por padrão:** o Arp fazia pausas sorteadas pela `variation` e o Lead tinha lacunas do ritmo euclidiano, o que quebrava linhas sequenciadas. Agora só existe pausa se o usuário aumentar `BREATH` (padrão 0), e nunca no primeiro passo do compasso.

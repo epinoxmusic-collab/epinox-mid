@@ -470,14 +470,20 @@ static void testComposition() {
     gen::GenParams p;
     p.bars = 8; p.seed = 21;
     const auto full = gen::generateComposition(p, 130.0);
-    CHECK(full.tracks.size() == 4);
+    CHECK(full.tracks.size() == 6);
     CHECK(full.tracks[0].name == "Bass" && full.tracks[1].name == "Sub Bass" && full.tracks[2].name == "Lead" && full.tracks[3].name == "Arp");
-    CHECK(gen::generateComposition(p, 130.0, false, false).tracks.size() == 2);
-    CHECK(gen::generateComposition(p, 130.0, true, false).tracks.size() == 3);
+    CHECK(full.tracks[4].name == "Chords" && full.tracks[5].name == "Pads");
+    CHECK(gen::generateComposition(p, 130.0, false, false, false, false).tracks.size() == 2);
+    CHECK(gen::generateComposition(p, 130.0, true, false, false, false).tracks.size() == 3);
+    CHECK(gen::generateComposition(p, 130.0, true, true, false, false).tracks.size() == 4);
+    CHECK(gen::generateComposition(p, 130.0, false, false, true, false).tracks.size() == 3);
+    CHECK(gen::generateComposition(p, 130.0, false, false, false, true).tracks.size() == 3);
+    for (std::size_t i = 0; i < full.tracks.size(); ++i)  // um canal MIDI por pista: 1 a 6
+        for (const auto& n : full.tracks[i].notes) CHECK(n.channel == static_cast<int>(i));
     std::size_t notes = 0;
     for (const auto& t : full.tracks) notes += t.notes.size();
     const auto info = parseSmf(midi::toSmf(full));
-    CHECK(info.ok && info.tracks == 5 && info.noteOns == static_cast<int>(notes));
+    CHECK(info.ok && info.tracks == 7 && info.noteOns == static_cast<int>(notes));
 }
 
 static gen::GenParams withGenre(gen::Genre g, double density = 0.6, double variation = 0.0) {
@@ -491,6 +497,113 @@ static gen::GenParams withGenre(gen::Genre g, double density = 0.6, double varia
 }
 
 // "Respiros": sem breath nao pode haver pausas; o lead sequenciado toca todos os passos.
+// Notas de cada acorde (agrupadas por inicio)
+static std::vector<std::vector<int>> groupByStart(const midi::Track& t) {
+    std::vector<std::vector<int>> out;
+    double last = -1.0;
+    for (const auto& n : t.notes) {
+        if (out.empty() || std::abs(n.start - last) > 1e-9) { out.emplace_back(); last = n.start; }
+        out.back().push_back(n.pitch);
+    }
+    for (auto& g : out) std::sort(g.begin(), g.end());
+    return out;
+}
+
+static void testChordsAndPads() {
+    using gen::Genre;
+    // propriedades por vertente, escala e tonalidade
+    for (int gi = 0; gi < gen::kGenreCount; ++gi) {
+        for (int scaleId : {theory::ScaleId::Minor, theory::ScaleId::Major, theory::ScaleId::Dorian, theory::ScaleId::Pentatonic}) {
+            for (int root : {0, 6, 11}) {
+                for (double tension : {0.0, 0.5, 1.0}) {
+                    auto p = withGenre(static_cast<Genre>(gi), 0.6, 0.3);
+                    p.scale = theory::Scale(root, scaleId);
+                    p.bars = 8; p.tension = tension; p.swing = 0.3;
+                    const auto prog = harmony::progression(p);
+                    const auto chords = gen::generateChords(p, prog);
+                    const auto pads = gen::generatePads(p, prog);
+                    CHECK(!chords.notes.empty() && !pads.notes.empty());
+                    const double total = p.bars * p.beatsPerBar;
+                    for (const auto* t : {&chords, &pads}) {
+                        for (const auto& n : t->notes) {
+                            const auto bar = static_cast<std::size_t>(n.start / p.beatsPerBar);
+                            CHECK(chordPcs(p, prog[bar], 5).count(n.pitch % 12) == 1);  // so tons do acorde
+                            CHECK(n.start >= 0.0 && n.end() <= total + 1e-9);
+                            CHECK(n.velocity >= 1 && n.velocity <= 127);
+                        }
+                    }
+                    for (const auto& n : chords.notes) CHECK(n.pitch >= gen::kChordLow && n.pitch <= gen::kChordHigh && n.channel == 4);
+                    for (const auto& n : pads.notes) CHECK(n.pitch >= gen::kPadLow && n.pitch <= gen::kPadHigh + 12 && n.channel == 5);
+                    // numero de vozes segue a tensao: no 1o compasso de cada frase (resolucao) sempre triade
+                    for (int bar = 0; bar < p.bars; ++bar) {
+                        std::set<int> pitchesInBar;
+                        for (const auto& n : pads.notes)
+                            if (static_cast<int>(n.start / p.beatsPerBar) == bar) pitchesInBar.insert(n.pitch);
+                        const int expected = (tension == 0.0) ? 3 : (bar % 4 == 0 ? 3 : (bar % 4 == 3 ? (tension > 0.66 ? 5 : (tension > 0.33 ? 4 : 3)) : 3 + (0.6 * tension > 0.33 ? 1 : 0)));
+                        CHECK(static_cast<int>(pitchesInBar.size()) == expected);
+                    }
+                }
+            }
+        }
+    }
+    // pads: um acorde por compasso, sustentado o compasso inteiro (continuo, sem pausas)
+    {
+        auto p = withGenre(Genre::Trance, 0.7, 0.5);
+        p.bars = 8;
+        const auto pads = gen::generatePads(p, harmony::progression(p));
+        for (const auto& n : pads.notes) {
+            CHECK(std::abs(std::fmod(n.start, 4.0)) < 1e-9);
+            CHECK(std::abs(n.length - 4.0) < 1e-9);
+        }
+        CHECK(groupByStart(pads).size() == 8);
+    }
+    // conducao de vozes: o centro do acorde nunca salta mais que meia oitava entre compassos
+    {
+        for (int gi = 0; gi < gen::kGenreCount; ++gi) {
+            auto p = withGenre(static_cast<Genre>(gi), 0.6, 0.3);
+            p.bars = 16; p.tension = 0.0;  // mesmo numero de vozes
+            const auto groups = groupByStart(gen::generatePads(p, harmony::progression(p)));
+            auto center = [](const std::vector<int>& g) { return (g.front() + g.back()) / 2.0; };
+            for (std::size_t i = 1; i < groups.size(); ++i) CHECK(std::abs(center(groups[i]) - center(groups[i - 1])) <= 6.0);
+        }
+    }
+    // ritmos dos acordes
+    {
+        auto offbeat = withGenre(Genre::House, 0.6);       // Offbeat
+        for (const auto& n : gen::generateChords(offbeat, harmony::progression(offbeat)).notes)
+            CHECK(std::abs(std::fmod(n.start, 1.0) - 0.5) < 1e-9);
+        auto sustained = withGenre(Genre::Trance, 0.6);    // Sustained: 2 acordes por compasso
+        sustained.bars = 4;
+        CHECK(groupByStart(gen::generateChords(sustained, harmony::progression(sustained))).size() == 8);
+        auto stabs = withGenre(Genre::Tribal, 0.6);        // Stabs: euclidiano
+        stabs.bars = 4;
+        const int pulses = std::clamp(static_cast<int>(std::lround(3 + 0.6 * 4)), 3, 8);
+        CHECK(groupByStart(gen::generateChords(stabs, harmony::progression(stabs))).size() == static_cast<std::size_t>(4 * pulses));
+        // o padrao nao muda entre compassos (sem pausas sorteadas)
+        const auto g = groupByStart(gen::generateChords(stabs, harmony::progression(stabs)));
+        CHECK(g.size() % 4 == 0);
+    }
+    // determinismo, seed e validacao
+    {
+        auto p = withGenre(Genre::Techno, 0.6, 0.4);
+        p.bars = 8;
+        const auto prog = harmony::progression(p);
+        const auto a = gen::generateChords(p, prog), b = gen::generateChords(p, prog);
+        bool same = a.notes.size() == b.notes.size();
+        for (std::size_t i = 0; same && i < a.notes.size(); ++i)
+            same = a.notes[i].pitch == b.notes[i].pitch && a.notes[i].start == b.notes[i].start && a.notes[i].velocity == b.notes[i].velocity;
+        CHECK(same);
+        auto bad = p;
+        bad.tension = 1.2;
+        CHECK(throws([&] { gen::generateChords(bad, prog); }));
+        CHECK(throws([&] { gen::generatePads(p, {}); }));
+        // mais tensao => mais notas (mais vozes)
+        auto lo = p, hi = p;
+        lo.tension = 0.0; hi.tension = 1.0;
+        CHECK(gen::generatePads(hi, prog).notes.size() > gen::generatePads(lo, prog).notes.size());
+    }
+}
+
 static void testNoRests() {
     using gen::Genre;
     for (int gi = 0; gi < gen::kGenreCount; ++gi) {
@@ -572,8 +685,11 @@ static void testGenres() {
                 auto p = withGenre(static_cast<Genre>(gi), dens, var);
                 p.swing = 0.4;
                 const auto comp = gen::generateComposition(p, 126.0);
-                CHECK(comp.tracks.size() == 4);
-                for (const auto& t : comp.tracks) CHECK(!t.notes.empty() && monophonic(t));
+                CHECK(comp.tracks.size() == 6);
+                for (std::size_t ti = 0; ti < comp.tracks.size(); ++ti) {
+                    CHECK(!comp.tracks[ti].notes.empty());
+                    if (ti < 4) CHECK(monophonic(comp.tracks[ti]));  // acordes e pads sao polifonicos
+                }
                 for (const auto& n : comp.tracks[0].notes) CHECK(p.scale.contains(n.pitch));
                 for (const auto& n : comp.tracks[2].notes) CHECK(p.scale.contains(n.pitch));
                 CHECK(parseSmf(midi::toSmf(comp)).ok);
@@ -698,6 +814,7 @@ int main() {
     testComposition();
     testGenres();
     testNoRests();
+    testChordsAndPads();
     std::printf("%d verificacoes, %d falhas\n", g_checks, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

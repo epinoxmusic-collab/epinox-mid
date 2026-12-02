@@ -17,6 +17,7 @@ struct GenParams {
     double density = 0.5;       // 0..1  quantidade de notas
     double variation = 0.3;     // 0..1  quanto o padrao muda entre compassos / sai da tonica
     double swing = 0.0;         // 0..1
+    double tension = 0.4;       // 0..1  riqueza dos acordes (7as, 9as); cresce ao longo da frase e resolve no inicio dela
     double breath = 0.0;        // 0..1  chance de pausas ("respiros") no Lead e no Arp; 0 = nenhuma pausa
     bool leadSequenced = true;  // lead sequenciado: toca todos os passos da grade, sem pausas
     int octave = 2;             // oitava da tonica do baixo (C4 = 60)
@@ -32,6 +33,7 @@ struct GenParams {
         if (octave < 0 || octave > 6) throw std::invalid_argument("octave fora de 0..6");
         if (leadOctave < 1 || leadOctave > 6) throw std::invalid_argument("leadOctave fora de 1..6");
         if (arpOctave < 1 || arpOctave > 6) throw std::invalid_argument("arpOctave fora de 1..6");
+        if (tension < 0.0 || tension > 1.0) throw std::invalid_argument("tension fora de 0..1");
         if (breath < 0.0 || breath > 1.0) throw std::invalid_argument("breath fora de 0..1");
         if (arpOctaves < 1 || arpOctaves > 3) throw std::invalid_argument("arpOctaves fora de 1..3");
     }

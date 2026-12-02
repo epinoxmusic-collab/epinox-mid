@@ -25,10 +25,14 @@ const char* const arpOcts = "arpOcts";
 const char* const genre = "genre";
 const char* const breath = "breath";
 const char* const leadSeq = "leadSeq";
+const char* const chordsOn = "chordsOn";
+const char* const padsOn = "padsOn";
+const char* const tension = "tension";
 }  // namespace id
 
 const char* const kAllIds[] = {id::key,  id::scale,  id::bars,   id::density, id::variation, id::swing,
-                               id::octave, id::seed, id::leadOn, id::arpOn,   id::arpDir,    id::arpOcts, id::genre, id::breath, id::leadSeq};
+                               id::octave, id::seed, id::leadOn, id::arpOn,   id::arpDir,    id::arpOcts, id::genre, id::breath, id::leadSeq,
+                               id::chordsOn, id::padsOn, id::tension};
 }  // namespace
 
 // Marca "sujo" quando qualquer parametro muda (pode ser chamado da thread de audio).
@@ -85,6 +89,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout EpinoxProcessor::createLayou
     layout.add(std::make_unique<AudioParameterFloat>(ParameterID{id::breath, 1}, "Breath",
                                                      NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.0f));
     layout.add(std::make_unique<AudioParameterBool>(ParameterID{id::leadSeq, 1}, "Lead Sequenced", true));
+    layout.add(std::make_unique<AudioParameterBool>(ParameterID{id::chordsOn, 1}, "Chords", true));
+    layout.add(std::make_unique<AudioParameterBool>(ParameterID{id::padsOn, 1}, "Pads", true));
+    layout.add(std::make_unique<AudioParameterFloat>(ParameterID{id::tension, 1}, "Tension",
+                                                     NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.4f));
     return layout;
 }
 
@@ -120,6 +128,7 @@ epinox::gen::GenParams EpinoxProcessor::currentParams() const {
     p.genre = static_cast<epinox::gen::Genre>(juce::jlimit(
         0, epinox::gen::kGenreCount - 1, juce::roundToInt(apvts.getRawParameterValue(id::genre)->load())));
     p.breath = apvts.getRawParameterValue(id::breath)->load();
+    p.tension = apvts.getRawParameterValue(id::tension)->load();
     p.leadSequenced = apvts.getRawParameterValue(id::leadSeq)->load() > 0.5f;
     return p;
 }
@@ -129,7 +138,9 @@ void EpinoxProcessor::regenerate() {
     const auto p = currentParams();
     const bool withLead = apvts.getRawParameterValue(id::leadOn)->load() > 0.5f;
     const bool withArp = apvts.getRawParameterValue(id::arpOn)->load() > 0.5f;
-    auto comp = epinox::gen::generateComposition(p, lastBpm_.load(), withLead, withArp);
+    const bool withChords = apvts.getRawParameterValue(id::chordsOn)->load() > 0.5f;
+    const bool withPads = apvts.getRawParameterValue(id::padsOn)->load() > 0.5f;
+    auto comp = epinox::gen::generateComposition(p, lastBpm_.load(), withLead, withArp, withChords, withPads);
     {
         const juce::SpinLock::ScopedLockType sl(lock_);
         comp_ = std::move(comp);

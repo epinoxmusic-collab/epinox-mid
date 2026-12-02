@@ -1,8 +1,9 @@
 // EPINOX MIDI - monta a composicao a partir dos geradores, todos lendo a mesma progressao.
-// Canais MIDI: Bass = 1, Sub Bass = 2, Lead = 3, Arp = 4 (numeracao de 1 a 16).
+// Canais MIDI: Bass = 1, Sub Bass = 2, Lead = 3, Arp = 4, Chords = 5, Pads = 6 (numeracao de 1 a 16).
 #pragma once
 
 #include "epinox/Arp.h"
+#include "epinox/Chords.h"
 #include "epinox/Generators.h"
 #include "epinox/Harmony.h"
 #include "epinox/Lead.h"
@@ -11,7 +12,7 @@
 namespace epinox::gen {
 
 inline midi::Composition generateComposition(const GenParams& p, double bpm, bool withLead = true,
-                                             bool withArp = true) {
+                                             bool withArp = true, bool withChords = true, bool withPads = true) {
     midi::Composition c;
     c.bpm = bpm;
     c.beatsPerBar = p.beatsPerBar;
@@ -22,6 +23,8 @@ inline midi::Composition generateComposition(const GenParams& p, double bpm, boo
     const auto prog = harmony::progression(p);
     if (withLead) c.tracks.push_back(generateLead(p, prog));
     if (withArp) c.tracks.push_back(generateArp(p, prog));
+    if (withChords) c.tracks.push_back(generateChords(p, prog));
+    if (withPads) c.tracks.push_back(generatePads(p, prog));
     return c;
 }
 
