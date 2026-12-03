@@ -19,6 +19,8 @@ struct GenParams {
     double swing = 0.0;         // 0..1
     double tension = 0.4;       // 0..1  riqueza dos acordes (7as, 9as); cresce ao longo da frase e resolve no inicio dela
     double breath = 0.0;        // 0..1  chance de pausas ("respiros") no Lead e no Arp; 0 = nenhuma pausa
+    bool bassFollowsHarmony = false;  // baixo e sub acompanham a fundamental do acorde (falso = so a tonica)
+    bool arrange = false;       // arranjo por secoes (Intro, Build, Drop...): pistas entram e saem por secao
     bool leadSequenced = true;  // lead sequenciado: toca todos os passos da grade, sem pausas
     int octave = 2;             // oitava da tonica do baixo (C4 = 60)
     int leadOctave = 4;         // oitava da tonica do lead

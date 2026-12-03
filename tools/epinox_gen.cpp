@@ -1,7 +1,7 @@
 // epinox_gen: gera Bass, Sub Bass, Lead, Arp, Chords e Pads e grava um .mid. Util para testar o core sem DAW.
 // Opcoes extras: --arp-dir up|down|updown|random  --arp-octaves 1..3  --lead 0|1  --arp 0|1  --chords 0|1  --pads 0|1  --tension 0..1
 // Vertentes: --genre "Techno|Melodic Techno|Progressive House|House|Deep House|Tribal|Afro House|Minimal|Trance"
-//   --breath 0..1 (pausas; 0 = nenhuma)  --lead-seq 0|1 (lead sequenciado)  --random 1 (sorteia tudo dentro da vertente)
+//   --breath 0..1 (pausas; 0 = nenhuma)  --lead-seq 0|1 (lead sequenciado)  --follow 0|1 (baixo segue os acordes)  --arrange 0|1 (secoes)  --random 1 (sorteia tudo dentro da vertente)
 // Exemplo: epinox_gen --key F --scale "Minor" --bpm 132 --bars 8 --density 0.6 --seed 7 --out bass.mid
 #include <cstdio>
 #include <cstdlib>
@@ -30,7 +30,7 @@ int main(int argc, char** argv) {
         gen::GenParams p;
         std::string key = "C", scale = "Minor", out = "epinox.mid";
         double bpm = 128.0;
-        bool withLead = true, withArp = true, withChords = true, withPads = true, randomize = false, leadSeqGiven = false;
+        bool followGiven = false, withLead = true, withArp = true, withChords = true, withPads = true, randomize = false, leadSeqGiven = false;
         std::string genreName;
         for (int i = 1; i + 1 < argc; i += 2) {
             const std::string k = argv[i], v = argv[i + 1];
@@ -53,6 +53,8 @@ int main(int argc, char** argv) {
             }
             else if (k == "--genre") genreName = v;
             else if (k == "--breath") p.breath = std::atof(v.c_str());
+            else if (k == "--follow") { p.bassFollowsHarmony = v != "0"; followGiven = true; }
+            else if (k == "--arrange") p.arrange = v != "0";
             else if (k == "--lead-seq") { p.leadSequenced = v != "0"; leadSeqGiven = true; }
             else if (k == "--random") randomize = v != "0";
             else if (k == "--tension") p.tension = std::atof(v.c_str());
@@ -73,6 +75,7 @@ int main(int argc, char** argv) {
             if (gi < 0) throw std::invalid_argument("vertente desconhecida: " + genreName);
             p.genre = static_cast<gen::Genre>(gi);
             if (!leadSeqGiven) p.leadSequenced = gen::genreProfile(p.genre).leadSequenced;
+            if (!followGiven) p.bassFollowsHarmony = gen::genreProfile(p.genre).bassFollowsHarmony;
         }
         if (randomize) {
             const auto seedIn = p.seed;

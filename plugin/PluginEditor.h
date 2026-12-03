@@ -52,7 +52,8 @@ private:
     juce::Slider density_, variation_, swing_, octave_, seed_;
     juce::Label keyL_, scaleL_, barsL_, densityL_, variationL_, swingL_, octaveL_, seedL_, status_;
     juce::ToggleButton leadBtn_{"LEAD"}, arpBtn_{"ARP"};
-    juce::ToggleButton leadSeqBtn_{"SEQUENCED LEAD"}, chordsBtn_{"CHORDS"}, padsBtn_{"PADS"};
+    juce::ToggleButton leadSeqBtn_{"SEQUENCED LEAD"}, chordsBtn_{"CHORDS"}, padsBtn_{"PADS"},
+        bassFollowBtn_{"BASS FOLLOWS CHORDS"}, arrangeBtn_{"ARRANGEMENT"};
     juce::ComboBox arpDirBox_, genreBox_;
     juce::Slider arpOcts_, breath_, tension_;
     juce::Label arpDirL_, arpOctsL_, genreL_, breathL_, tensionL_;
@@ -65,7 +66,7 @@ private:
     using BA = juce::AudioProcessorValueTreeState::ButtonAttachment;
     std::unique_ptr<CA> keyA_, scaleA_, barsA_, arpDirA_;
     std::unique_ptr<SA> densityA_, variationA_, swingA_, octaveA_, seedA_, arpOctsA_, breathA_, tensionA_;
-    std::unique_ptr<BA> leadA_, arpA_, leadSeqA_, chordsA_, padsA_;
+    std::unique_ptr<BA> leadA_, arpA_, leadSeqA_, chordsA_, padsA_, bassFollowA_, arrangeA_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(EpinoxEditor)
 };

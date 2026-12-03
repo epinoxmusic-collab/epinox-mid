@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 — 2026-12-03
+Fase 5: Full Composition Engine.
+- **Baixo e Sub seguem a harmonia** (`BASS FOLLOWS CHORDS`, `bassFollowsHarmony`): a fundamental de cada compasso vem da mesma progressão de Lead/Arp/Chords/Pads. Padrão por vertente: ligado em Melodic Techno, Progressive House, House, Deep House, Afro House e Trance; desligado em Techno, Tribal e Minimal (continuam na tônica). A quantidade de golpes do baixo não muda.
+- **Arranjo por seções** (`Arrangement.h`, `ARRANGEMENT`, desligado por padrão): Intro, Build, Drop, Breakdown, Build 2, Drop 2 e Outro, em blocos de 4 compassos (32 compassos = 4,4,8,4,4,8). Cada seção liga só algumas pistas; os Drops têm as 6. Com menos de 4 compassos há um único Drop. Dentro de uma seção ativa a pista não tem pausas e nenhuma nota passa do fim da seção.
+- Compassos: opções do plugin agora 1, 2, 4, 8, 16, 32 e 64.
+- CLI: `--follow 0|1` (padrão da vertente) e `--arrange 0|1`.
+- Testes: ~616 mil verificações. Mutações de propósito (baixo ignorando a harmonia: 792 falhas; máscara das seções ignorada: 16.189 falhas) e os testes pegaram as duas.
+- Não testado no Ableton: o plugin compila (arquivos do plugin checados localmente; build completo no CI).
+
 ## 0.4.0 — 2026-12-02
 Fase 4: Chords e Pads.
 - `Chords.h`: **Chord Generator** com condução de vozes (a cada compasso escolhe a inversão e a oitava que menos movem as notas em relação ao acorde anterior) e ritmo por vertente: `Offbeat` (stabs nos contratempos), `Stabs` (euclidiano sincopado) ou `Sustained` (dois acordes longos por compasso). O padrão é fixo em todos os compassos, sem pausas sorteadas.

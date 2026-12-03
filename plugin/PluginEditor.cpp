@@ -136,8 +136,8 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
         for (int i = 0; i < 12; ++i) keyBox_.addItem(names[i], i + 1);
         for (int i = 0; i <= epinox::theory::ScaleId::MinorPentatonic; ++i)
             scaleBox_.addItem(epinox::theory::ScaleLibrary::instance().get(i).name, i + 1);
-        const int bars[5] = {1, 2, 4, 8, 16};
-        for (int i = 0; i < 5; ++i) barsBox_.addItem(juce::String(bars[i]), i + 1);
+        const int bars[7] = {1, 2, 4, 8, 16, 32, 64};
+        for (int i = 0; i < 7; ++i) barsBox_.addItem(juce::String(bars[i]), i + 1);
     }
     for (auto* c : {&keyBox_, &scaleBox_, &barsBox_}) addAndMakeVisible(c);
 
@@ -174,12 +174,16 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     };
     addAndMakeVisible(genreBox_);
 
-    for (auto* b : {&leadSeqBtn_, &chordsBtn_, &padsBtn_}) {
+    for (auto* b : {&leadSeqBtn_, &chordsBtn_, &padsBtn_, &bassFollowBtn_, &arrangeBtn_}) {
         b->setColour(juce::ToggleButton::textColourId, kNeon);
         b->setColour(juce::ToggleButton::tickColourId, kNeon);
         addAndMakeVisible(*b);
     }
     leadSeqBtn_.setTooltip("Lead toca todos os passos, sem pausas");
+    bassFollowBtn_.setTooltip("Baixo e sub tocam a fundamental do acorde de cada compasso");
+    arrangeBtn_.setTooltip("Arranjo por secoes: Intro, Build, Drop, Breakdown, Outro (use 16+ compassos)");
+    bassFollowA_ = std::make_unique<BA>(proc_.apvts, "bassFollow", bassFollowBtn_);
+    arrangeA_ = std::make_unique<BA>(proc_.apvts, "arrange", arrangeBtn_);
     chordsA_ = std::make_unique<BA>(proc_.apvts, "chordsOn", chordsBtn_);
     padsA_ = std::make_unique<BA>(proc_.apvts, "padsOn", padsBtn_);
     tensionA_ = std::make_unique<SA>(proc_.apvts, "tension", tension_);
@@ -229,7 +233,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     status_.setColour(juce::Label::textColourId, kDim);
     addAndMakeVisible(status_);
 
-    setSize(760, 780);
+    setSize(760, 815);
     startTimerHz(5);
 }
 
@@ -307,6 +311,12 @@ void EpinoxEditor::resized() {
         leadSeqBtn_.setBounds(row3.removeFromLeft(w3).reduced(4, 2));
         chordsBtn_.setBounds(row3.removeFromLeft(w3).reduced(4, 2));
         padsBtn_.setBounds(row3.reduced(4, 2));
+    }
+    {
+        auto row4 = r.removeFromTop(30);  // bass follows chords, arrangement
+        const int w2 = row4.getWidth() / 2;
+        bassFollowBtn_.setBounds(row4.removeFromLeft(w2).reduced(4, 2));
+        arrangeBtn_.setBounds(row4.reduced(4, 2));
     }
 
     r.removeFromTop(2);

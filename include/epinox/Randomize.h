@@ -29,6 +29,7 @@ inline GenParams randomizeParams(GenParams base, Genre genre, Rng& rng) {
     base.arpDirection = rng.chance(0.5) ? pr.arpDirection : static_cast<ArpDirection>(rng.range(0, 3));
     base.arpOctaves = rng.range(1, 3);
     base.leadSequenced = pr.leadSequenced;
+    base.bassFollowsHarmony = pr.bassFollowsHarmony;
     base.seed = static_cast<std::uint64_t>(rng.range(0, 9999));
     return base;
 }
@@ -44,6 +45,7 @@ inline GenParams genreDefaults(GenParams base, Genre genre) {
     base.arpDirection = pr.arpDirection;
     base.arpOctaves = pr.arpOctaves;
     base.leadSequenced = pr.leadSequenced;
+    base.bassFollowsHarmony = pr.bassFollowsHarmony;
     return base;
 }
 

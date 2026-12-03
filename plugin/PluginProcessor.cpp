@@ -6,7 +6,7 @@
 
 namespace {
 const char* const kKeyNames[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-const int kBarOptions[5] = {1, 2, 4, 8, 16};
+const int kBarOptions[7] = {1, 2, 4, 8, 16, 32, 64};
 constexpr int kBuiltinScales = epinox::theory::ScaleId::MinorPentatonic + 1;
 
 namespace id {
@@ -28,11 +28,13 @@ const char* const leadSeq = "leadSeq";
 const char* const chordsOn = "chordsOn";
 const char* const padsOn = "padsOn";
 const char* const tension = "tension";
+const char* const bassFollow = "bassFollow";
+const char* const arrange = "arrange";
 }  // namespace id
 
 const char* const kAllIds[] = {id::key,  id::scale,  id::bars,   id::density, id::variation, id::swing,
                                id::octave, id::seed, id::leadOn, id::arpOn,   id::arpDir,    id::arpOcts, id::genre, id::breath, id::leadSeq,
-                               id::chordsOn, id::padsOn, id::tension};
+                               id::chordsOn, id::padsOn, id::tension, id::bassFollow, id::arrange};
 }  // namespace
 
 // Marca "sujo" quando qualquer parametro muda (pode ser chamado da thread de audio).
@@ -93,6 +95,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout EpinoxProcessor::createLayou
     layout.add(std::make_unique<AudioParameterBool>(ParameterID{id::padsOn, 1}, "Pads", true));
     layout.add(std::make_unique<AudioParameterFloat>(ParameterID{id::tension, 1}, "Tension",
                                                      NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.4f));
+    layout.add(std::make_unique<AudioParameterBool>(ParameterID{id::bassFollow, 1}, "Bass Follows Chords", false));
+    layout.add(std::make_unique<AudioParameterBool>(ParameterID{id::arrange, 1}, "Arrangement", false));
     return layout;
 }
 
@@ -115,7 +119,7 @@ epinox::gen::GenParams EpinoxProcessor::currentParams() const {
     const int scale = juce::roundToInt(apvts.getRawParameterValue(id::scale)->load());
     const int barsIdx = juce::roundToInt(apvts.getRawParameterValue(id::bars)->load());
     p.scale = epinox::theory::Scale(key, juce::jlimit(0, kBuiltinScales - 1, scale));
-    p.bars = kBarOptions[juce::jlimit(0, 4, barsIdx)];
+    p.bars = kBarOptions[juce::jlimit(0, 6, barsIdx)];
     p.beatsPerBar = 4;
     p.density = apvts.getRawParameterValue(id::density)->load();
     p.variation = apvts.getRawParameterValue(id::variation)->load();
@@ -130,6 +134,8 @@ epinox::gen::GenParams EpinoxProcessor::currentParams() const {
     p.breath = apvts.getRawParameterValue(id::breath)->load();
     p.tension = apvts.getRawParameterValue(id::tension)->load();
     p.leadSequenced = apvts.getRawParameterValue(id::leadSeq)->load() > 0.5f;
+    p.bassFollowsHarmony = apvts.getRawParameterValue(id::bassFollow)->load() > 0.5f;
+    p.arrange = apvts.getRawParameterValue(id::arrange)->load() > 0.5f;
     return p;
 }
 
@@ -181,6 +187,7 @@ static void writeParams(juce::AudioProcessorValueTreeState& s, const epinox::gen
     setPlain(s, id::arpDir, static_cast<float>(static_cast<int>(g.arpDirection)));
     setPlain(s, id::arpOcts, static_cast<float>(g.arpOctaves));
     setPlain(s, id::leadSeq, g.leadSequenced ? 1.0f : 0.0f);
+    setPlain(s, id::bassFollow, g.bassFollowsHarmony ? 1.0f : 0.0f);
 }
 
 void EpinoxProcessor::randomizeAll() {

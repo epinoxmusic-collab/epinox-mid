@@ -800,6 +800,109 @@ static void testGenres() {
     }
 }
 
+// ---------- Fase 5: baixo segue a harmonia + arranjo por secoes ----------
+static void testFullComposition() {
+    using namespace epinox;
+    // makeArrangement: secoes contiguas, soma = total, cada uma com >= 1 compasso
+    for (int total = 1; total <= 64; ++total) {
+        const auto secs = gen::makeArrangement(total);
+        CHECK(!secs.empty());
+        int bar = 0;
+        for (const auto& sc : secs) {
+            CHECK(sc.startBar == bar);
+            CHECK(sc.bars >= 1);
+            CHECK(sc.mask != 0);
+            bar += sc.bars;
+        }
+        CHECK(bar == total);
+        if (total < 4) CHECK(secs.size() == 1 && secs[0].mask == gen::kAllTracks);
+    }
+    {
+        const auto s32 = gen::makeArrangement(32);
+        std::vector<int> lens;
+        for (const auto& sc : s32) lens.push_back(sc.bars);
+        CHECK((lens == std::vector<int>{4, 4, 8, 4, 4, 8}));
+    }
+    CHECK(throws([] { gen::makeArrangement(0); }));
+
+    // baixo e sub seguem a fundamental do acorde (variation 0 => so a fundamental)
+    for (std::uint64_t seed = 1; seed <= 20; ++seed) {
+        gen::GenParams p;
+        p.bars = 8; p.variation = 0.0; p.seed = seed; p.bassFollowsHarmony = true;
+        p.genre = gen::Genre::MelodicTechno;
+        p.scale = theory::Scale(seed % 12, theory::ScaleId::Minor);
+        const auto prog = harmony::progression(p);
+        const auto comp = gen::generateComposition(p, 124);
+        for (int ti = 0; ti < 2; ++ti) {
+            for (const auto& n : comp.tracks[ti].notes) {
+                const int bar = static_cast<int>(n.start / p.beatsPerBar + 1e-9);
+                const int rootPc = ((p.scale.degreeToPitch(prog[bar % prog.size()], p.scale.rootMidi(4)) % 12) + 12) % 12;
+                CHECK(n.pitch % 12 == rootPc);
+            }
+        }
+    }
+    // desligado: baixo so na tonica (comportamento anterior)
+    {
+        gen::GenParams p; p.bars = 8; p.variation = 0.0; p.bassFollowsHarmony = false;
+        const auto comp = gen::generateComposition(p, 124);
+        for (const auto& n : comp.tracks[0].notes) CHECK(n.pitch % 12 == p.scale.root());
+    }
+    // seguir a harmonia nao muda a quantidade de golpes do baixo
+    {
+        gen::GenParams a; a.bars = 8; a.seed = 5;
+        auto b = a; b.bassFollowsHarmony = true;
+        CHECK(gen::generateBass(a).notes.size() == gen::generateBass(b, harmony::progression(b)).notes.size());
+    }
+
+    // arranjo
+    for (std::uint64_t seed = 1; seed <= 10; ++seed) {
+        for (int bars : {4, 8, 16, 32, 64}) {
+            gen::GenParams p; p.bars = bars; p.seed = seed; p.arrange = true; p.density = 0.7;
+            const auto secs = gen::makeArrangement(bars);
+            const auto comp = gen::generateComposition(p, 126);
+            CHECK(comp.tracks.size() == 6);
+            for (const auto& t : comp.tracks) {
+                const unsigned bit = gen::trackBit(t.name);
+                for (const auto& n : t.notes) {
+                    const int bar = static_cast<int>(n.start / p.beatsPerBar + 1e-9);
+                    const gen::Section* sec = nullptr;
+                    for (const auto& sc : secs) if (bar >= sc.startBar && bar < sc.startBar + sc.bars) sec = &sc;
+                    CHECK(sec != nullptr);
+                    if (!sec) continue;
+                    CHECK((sec->mask & bit) != 0);  // pista silenciada nao toca
+                    CHECK(n.start + n.length <= (sec->startBar + sec->bars) * p.beatsPerBar + 1e-6);
+                }
+            }
+            // Pads tocam em todo compasso das secoes onde estao ativos
+            for (const auto& sc : secs)
+                if (sc.mask & gen::kPads)
+                    for (int bar = sc.startBar; bar < sc.startBar + sc.bars; ++bar) {
+                        bool any = false;
+                        for (const auto& n : comp.tracks[5].notes)
+                            if (static_cast<int>(n.start / p.beatsPerBar + 1e-9) == bar) any = true;
+                        CHECK(any);
+                    }
+            // Drop: as 6 pistas
+            for (const auto& sc : secs)
+                if (std::string(sc.name).rfind("Drop", 0) == 0) CHECK(sc.mask == gen::kAllTracks);
+        }
+    }
+    // arrange=false nao altera nada; determinismo
+    {
+        gen::GenParams p; p.bars = 16; p.seed = 9;
+        auto q = p; q.arrange = false;
+        CHECK(midi::toSmf(gen::generateComposition(p, 124)) == midi::toSmf(gen::generateComposition(q, 124)));
+        p.arrange = true;
+        CHECK(midi::toSmf(gen::generateComposition(p, 124)) == midi::toSmf(gen::generateComposition(p, 124)));
+        CHECK(midi::toSmf(gen::generateComposition(p, 124)) != midi::toSmf(gen::generateComposition(q, 124)));
+        { const auto info = parseSmf(midi::toSmf(gen::generateComposition(p, 124))); CHECK(info.ok && info.tracks == 7); }
+    }
+    // perfis: quem segue a harmonia
+    CHECK(gen::genreProfile(gen::Genre::MelodicTechno).bassFollowsHarmony);
+    CHECK(!gen::genreProfile(gen::Genre::Techno).bassFollowsHarmony);
+    CHECK(gen::genreDefaults(gen::GenParams{}, gen::Genre::DeepHouse).bassFollowsHarmony);
+}
+
 int main() {
     testRng();
     testPitchClassSet();
@@ -815,6 +918,7 @@ int main() {
     testGenres();
     testNoRests();
     testChordsAndPads();
+    testFullComposition();
     std::printf("%d verificacoes, %d falhas\n", g_checks, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

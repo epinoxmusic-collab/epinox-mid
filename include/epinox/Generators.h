@@ -20,7 +20,8 @@ namespace detail {
 struct Hit { double start; int degree; int velocity; };
 }
 
-inline midi::Track generateBass(const GenParams& p) {
+// `prog` = grau da fundamental do acorde por compasso (Harmony.h). So e usado se p.bassFollowsHarmony.
+inline midi::Track generateBass(const GenParams& p, const std::vector<int>& prog) {
     p.validate();
     const double density = std::clamp(p.density, 0.0, 1.0);
     const double variation = std::clamp(p.variation, 0.0, 1.0);
@@ -78,7 +79,9 @@ inline midi::Track generateBass(const GenParams& p) {
     const double total = barBeats * p.bars;
     std::vector<detail::Hit> hits;
 
+    const bool followHarmony = p.bassFollowsHarmony && !prog.empty();
     for (int bar = 0; bar < p.bars; ++bar) {
+        const int chordRoot = followHarmony ? prog[static_cast<std::size_t>(bar) % prog.size()] : 0;
         if (bar > 0) {  // evolui o padrao do compasso anterior, movendo golpes (preserva a densidade)
             const bool fillBar = (bar % 4 == 3);
             const int moves = static_cast<int>(std::lround(variation * (fillBar ? 0.5 : 0.2) * spb));
@@ -94,9 +97,9 @@ inline midi::Track generateBass(const GenParams& p) {
         }
         for (int s = 0; s < spb; ++s) {
             if (!pat[static_cast<std::size_t>(s)]) continue;
-            int degree = 0;
-            if (!hits.empty() && rng.chance(leaveRoot))  // a primeira nota e sempre a tonica
-                degree = pool[static_cast<std::size_t>(rng.range(0, static_cast<int>(pool.size()) - 1))];
+            int degree = chordRoot;
+            if (!hits.empty() && rng.chance(leaveRoot))  // a primeira nota e sempre a fundamental
+                degree = chordRoot + pool[static_cast<std::size_t>(rng.range(0, static_cast<int>(pool.size()) - 1))];
             int vel = (s % 4 == 2) ? 105 : (s % 4 == 0 ? 95 : 75);
             vel = std::clamp(vel + rng.range(-5, 5), 1, 127);
             const double start = bar * barBeats + s * kStepBeats + rhythm::swingOffsetBeats(s, kStepBeats, p.swing);
@@ -126,15 +129,23 @@ inline midi::Track generateBass(const GenParams& p) {
     return t;
 }
 
+inline midi::Track generateBass(const GenParams& p) { return generateBass(p, {}); }
+
 // Sub segue o baixo: usa as notas em colcheias do Bass, uma oitava grave (E1..D#2), monofonico e legato.
 // `variation` controla quanto o sub acompanha as notas do baixo em vez de ficar na tonica.
-inline midi::Track generateSubBass(const GenParams& p, const midi::Track& bass) {
+inline midi::Track generateSubBass(const GenParams& p, const midi::Track& bass, const std::vector<int>& prog) {
     p.validate();
     const double follow = std::clamp(p.variation, 0.0, 1.0);
     Rng rng(p.seed ^ 0x5B5B5B5B5B5B5B5BULL);
     const double barBeats = p.beatsPerBar;
     const double total = barBeats * p.bars;
     auto fold = [](int pc) { return 28 + (((pc - 28) % 12) + 12) % 12; };
+    // classe de altura da fundamental do compasso (a tonica, se o baixo nao segue a harmonia)
+    auto rootPc = [&](int bar) {
+        if (!(p.bassFollowsHarmony && !prog.empty())) return p.scale.root();
+        const int deg = prog[static_cast<std::size_t>(bar) % prog.size()];
+        return ((p.scale.degreeToPitch(deg, p.scale.rootMidi(4)) % 12) + 12) % 12;
+    };
 
     struct Pending { double start; int pitch; int vel; };
     std::vector<Pending> pend;
@@ -145,11 +156,11 @@ inline midi::Track generateSubBass(const GenParams& p, const midi::Track& bass) 
             if (n.start < lo - 1e-9 || n.start >= hi - 1e-9) continue;
             const double eighths = n.start * 2.0;
             if (std::abs(eighths - std::round(eighths)) > 1e-6) continue;  // so colcheias
-            const int pc = rng.chance(follow) ? (n.pitch % 12) : p.scale.root();
+            const int pc = rng.chance(follow) ? (n.pitch % 12) : rootPc(bar);
             pend.push_back({n.start, fold(pc), std::max(1, std::min(127, n.velocity + 10))});
             any = true;
         }
-        if (!any) pend.push_back({lo, fold(p.scale.root()), 100});
+        if (!any) pend.push_back({lo, fold(rootPc(bar)), 100});
     }
 
     midi::Track t;
@@ -167,6 +178,8 @@ inline midi::Track generateSubBass(const GenParams& p, const midi::Track& bass) 
     }
     return t;
 }
+
+inline midi::Track generateSubBass(const GenParams& p, const midi::Track& bass) { return generateSubBass(p, bass, {}); }
 
 inline midi::Composition generateBassAndSub(const GenParams& p, double bpm) {
     midi::Composition c;

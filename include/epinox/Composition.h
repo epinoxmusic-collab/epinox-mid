@@ -3,6 +3,7 @@
 #pragma once
 
 #include "epinox/Arp.h"
+#include "epinox/Arrangement.h"
 #include "epinox/Chords.h"
 #include "epinox/Generators.h"
 #include "epinox/Harmony.h"
@@ -16,15 +17,16 @@ inline midi::Composition generateComposition(const GenParams& p, double bpm, boo
     midi::Composition c;
     c.bpm = bpm;
     c.beatsPerBar = p.beatsPerBar;
-    auto bass = generateBass(p);
-    auto sub = generateSubBass(p, bass);
+    const auto prog = harmony::progression(p);
+    auto bass = generateBass(p, prog);
+    auto sub = generateSubBass(p, bass, prog);
     c.tracks.push_back(std::move(bass));
     c.tracks.push_back(std::move(sub));
-    const auto prog = harmony::progression(p);
     if (withLead) c.tracks.push_back(generateLead(p, prog));
     if (withArp) c.tracks.push_back(generateArp(p, prog));
     if (withChords) c.tracks.push_back(generateChords(p, prog));
     if (withPads) c.tracks.push_back(generatePads(p, prog));
+    if (p.arrange) applyArrangement(c, makeArrangement(p.bars));
     return c;
 }
 
