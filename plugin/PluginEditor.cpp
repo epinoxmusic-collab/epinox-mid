@@ -129,6 +129,8 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     setupLabel(seedL_, "SEED");
     setupLabel(genreL_, "GENRE");
     setupLabel(breathL_, "BREATH");
+    setupLabel(grooveL_, "GROOVE");
+    setupLabel(humanizeL_, "HUMANIZE");
     setupLabel(tensionL_, "TENSION");
 
     {
@@ -146,7 +148,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
         s.setTextBoxStyle(juce::Slider::TextBoxRight, false, 52, 20);
         addAndMakeVisible(s);
     };
-    for (auto* s : {&density_, &variation_, &swing_, &octave_, &seed_, &arpOcts_, &breath_, &tension_})
+    for (auto* s : {&density_, &variation_, &swing_, &octave_, &seed_, &arpOcts_, &breath_, &tension_, &groove_, &humanize_})
         setupSlider(*s, juce::Slider::LinearHorizontal);
     seed_.setNumDecimalPlacesToDisplay(0);
     octave_.setNumDecimalPlacesToDisplay(0);
@@ -189,6 +191,8 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     tensionA_ = std::make_unique<SA>(proc_.apvts, "tension", tension_);
     leadSeqA_ = std::make_unique<BA>(proc_.apvts, "leadSeq", leadSeqBtn_);
     breathA_ = std::make_unique<SA>(proc_.apvts, "breath", breath_);
+    grooveA_ = std::make_unique<SA>(proc_.apvts, "groove", groove_);
+    humanizeA_ = std::make_unique<SA>(proc_.apvts, "humanize", humanize_);
 
     for (auto* b : {&leadBtn_, &arpBtn_}) {
         b->setColour(juce::ToggleButton::textColourId, kNeon);
@@ -233,7 +237,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     status_.setColour(juce::Label::textColourId, kDim);
     addAndMakeVisible(status_);
 
-    setSize(760, 815);
+    setSize(760, 875);
     startTimerHz(5);
 }
 
@@ -330,6 +334,8 @@ void EpinoxEditor::resized() {
     slider(swingL_, swing_);
     slider(breathL_, breath_);
     slider(tensionL_, tension_);
+    slider(grooveL_, groove_);
+    slider(humanizeL_, humanize_);
     slider(octaveL_, octave_);
     slider(seedL_, seed_);
     slider(arpOctsL_, arpOcts_);

@@ -5,7 +5,7 @@ Plugin VST3 (JUCE, C++20) para Ableton Live 12, com um core de teoria musical in
 
 **EPINOX MUSIC TECHNOLOGY** — Technology with purpose. Music without limits.
 
-## Estado (v0.5.0)
+## Estado (v0.6.0)
 | Fase | Módulo | Estado |
 |---|---|---|
 | 1 | MIDI Core (notas, pistas, export SMF) | feito, testado |
@@ -17,10 +17,11 @@ Plugin VST3 (JUCE, C++20) para Ableton Live 12, com um core de teoria musical in
 | 3+ | Vertentes (9), Randomize por vertente, lead sequenciado, BREATH | feito (core), testado |
 | 4 | Chord Generator, Pad Generator (condução de vozes, tensão/resolução) | feito (core), testado |
 | 5 | Full Composition Engine: baixo/sub seguem a harmonia, arranjo por seções (Intro, Build, Drop, Breakdown, Outro), até 64 compassos | feito (core), testado |
-| 6–7 | Inteligência musical, humanize, groove, evolução, distribuição | pendente |
+| 6 | Groove e Humanize (só velocity e microtiming) | feito (core), testado |
+| 6–7 | Mood, Complexity, Smart Variation, Pattern Evolution, distribuição | pendente |
 
 ## Estrutura
-- `include/epinox/` — core (só headers, C++ padrão): `Midi.h`, `MidiFile.h`, `Rng.h`, `PitchClassSet.h`, `Scale.h`, `Motif.h`, `Rhythm.h`, `GenParams.h`, `Harmony.h`, `Genre.h`, `Randomize.h`, `Generators.h` (Bass/Sub), `Lead.h`, `Arp.h`, `Chords.h` (Chords/Pads), `Arrangement.h` (seções), `Composition.h`
+- `include/epinox/` — core (só headers, C++ padrão): `Midi.h`, `MidiFile.h`, `Rng.h`, `PitchClassSet.h`, `Scale.h`, `Motif.h`, `Rhythm.h`, `GenParams.h`, `Harmony.h`, `Genre.h`, `Randomize.h`, `Generators.h` (Bass/Sub), `Lead.h`, `Arp.h`, `Chords.h` (Chords/Pads), `Arrangement.h` (seções), `Humanize.h` (groove/humanize), `Composition.h`
 - `tests/TestMain.cpp` — testes do core (`epinox_tests`)
 - `tools/epinox_gen.cpp` — CLI que gera um `.mid` (Bass + Sub) sem DAW
 - `plugin/` — plugin VST3 (JUCE)
@@ -50,4 +51,4 @@ Instrumento VST3 (o Ableton não abre VST3 declarado como "MIDI effect"). Coloqu
 escolha "MIDI From" = EPINOX MIDI (canal 1 = Bass, 2 = Sub, 3 = Lead, 4 = Arp, 5 = Chords, 6 = Pads). Ou arraste o botão "DRAG MIDI" para uma faixa.
 
 ## Interface
-O alvo visual está em `docs/ui-mockup.png`. A v0.5 implementa o painel Bass/Sub/Lead/Arp/Chords/Pads com vertentes, randomize e piano roll; o restante do mockup entra junto com os módulos da fase 6.
+O alvo visual está em `docs/ui-mockup.png`. A v0.6 implementa o painel Bass/Sub/Lead/Arp/Chords/Pads com vertentes, randomize e piano roll; o restante do mockup entra junto com o restante da fase 6 (Mood, Complexity).

@@ -55,8 +55,8 @@ private:
     juce::ToggleButton leadSeqBtn_{"SEQUENCED LEAD"}, chordsBtn_{"CHORDS"}, padsBtn_{"PADS"},
         bassFollowBtn_{"BASS FOLLOWS CHORDS"}, arrangeBtn_{"ARRANGEMENT"};
     juce::ComboBox arpDirBox_, genreBox_;
-    juce::Slider arpOcts_, breath_, tension_;
-    juce::Label arpDirL_, arpOctsL_, genreL_, breathL_, tensionL_;
+    juce::Slider arpOcts_, breath_, tension_, groove_, humanize_;
+    juce::Label arpDirL_, arpOctsL_, genreL_, breathL_, tensionL_, grooveL_, humanizeL_;
     juce::TextButton newSeedBtn_{"NEW SEED"}, randomizeBtn_{"RANDOMIZE"}, saveBtn_{"SAVE .MID"};
     DragHandle drag_;
     PianoRollView roll_;
@@ -65,7 +65,7 @@ private:
     using SA = juce::AudioProcessorValueTreeState::SliderAttachment;
     using BA = juce::AudioProcessorValueTreeState::ButtonAttachment;
     std::unique_ptr<CA> keyA_, scaleA_, barsA_, arpDirA_;
-    std::unique_ptr<SA> densityA_, variationA_, swingA_, octaveA_, seedA_, arpOctsA_, breathA_, tensionA_;
+    std::unique_ptr<SA> densityA_, variationA_, swingA_, octaveA_, seedA_, arpOctsA_, breathA_, tensionA_, grooveA_, humanizeA_;
     std::unique_ptr<BA> leadA_, arpA_, leadSeqA_, chordsA_, padsA_, bassFollowA_, arrangeA_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(EpinoxEditor)

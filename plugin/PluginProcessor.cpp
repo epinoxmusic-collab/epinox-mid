@@ -24,6 +24,8 @@ const char* const arpDir = "arpDir";
 const char* const arpOcts = "arpOcts";
 const char* const genre = "genre";
 const char* const breath = "breath";
+const char* const groove = "groove";
+const char* const humanize = "humanize";
 const char* const leadSeq = "leadSeq";
 const char* const chordsOn = "chordsOn";
 const char* const padsOn = "padsOn";
@@ -34,7 +36,7 @@ const char* const arrange = "arrange";
 
 const char* const kAllIds[] = {id::key,  id::scale,  id::bars,   id::density, id::variation, id::swing,
                                id::octave, id::seed, id::leadOn, id::arpOn,   id::arpDir,    id::arpOcts, id::genre, id::breath, id::leadSeq,
-                               id::chordsOn, id::padsOn, id::tension, id::bassFollow, id::arrange};
+                               id::chordsOn, id::padsOn, id::tension, id::bassFollow, id::arrange, id::groove, id::humanize};
 }  // namespace
 
 // Marca "sujo" quando qualquer parametro muda (pode ser chamado da thread de audio).
@@ -95,6 +97,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout EpinoxProcessor::createLayou
     layout.add(std::make_unique<AudioParameterBool>(ParameterID{id::padsOn, 1}, "Pads", true));
     layout.add(std::make_unique<AudioParameterFloat>(ParameterID{id::tension, 1}, "Tension",
                                                      NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.4f));
+    layout.add(std::make_unique<AudioParameterFloat>(ParameterID{id::groove, 1}, "Groove",
+                                                     NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.0f));
+    layout.add(std::make_unique<AudioParameterFloat>(ParameterID{id::humanize, 1}, "Humanize",
+                                                     NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.0f));
     layout.add(std::make_unique<AudioParameterBool>(ParameterID{id::bassFollow, 1}, "Bass Follows Chords", false));
     layout.add(std::make_unique<AudioParameterBool>(ParameterID{id::arrange, 1}, "Arrangement", false));
     return layout;
@@ -133,6 +139,8 @@ epinox::gen::GenParams EpinoxProcessor::currentParams() const {
         0, epinox::gen::kGenreCount - 1, juce::roundToInt(apvts.getRawParameterValue(id::genre)->load())));
     p.breath = apvts.getRawParameterValue(id::breath)->load();
     p.tension = apvts.getRawParameterValue(id::tension)->load();
+    p.groove = apvts.getRawParameterValue(id::groove)->load();
+    p.humanize = apvts.getRawParameterValue(id::humanize)->load();
     p.leadSequenced = apvts.getRawParameterValue(id::leadSeq)->load() > 0.5f;
     p.bassFollowsHarmony = apvts.getRawParameterValue(id::bassFollow)->load() > 0.5f;
     p.arrange = apvts.getRawParameterValue(id::arrange)->load() > 0.5f;

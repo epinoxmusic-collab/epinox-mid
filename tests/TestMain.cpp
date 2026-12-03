@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <map>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -903,6 +904,89 @@ static void testFullComposition() {
     CHECK(gen::genreDefaults(gen::GenParams{}, gen::Genre::DeepHouse).bassFollowsHarmony);
 }
 
+// ---------- Fase 6: groove e humanize ----------
+static void testGrooveHumanize() {
+    using namespace epinox;
+    auto key = [](const midi::Composition& c) {  // (pista, pitch) ordenados: notas e alturas
+        std::multiset<std::pair<std::string, int>> m;
+        for (const auto& t : c.tracks) for (const auto& n : t.notes) m.insert({t.name, n.pitch});
+        return m;
+    };
+    for (std::uint64_t seed = 1; seed <= 12; ++seed) {
+        gen::GenParams base;
+        base.bars = 8; base.seed = seed; base.density = 0.7; base.arrange = (seed % 2 == 0);
+        base.genre = static_cast<gen::Genre>(seed % gen::kGenreCount);
+        const auto ref = gen::generateComposition(base, 126);
+
+        // amount 0: identico
+        auto z = base; z.groove = 0.0; z.humanize = 0.0;
+        CHECK(midi::toSmf(gen::generateComposition(z, 126)) == midi::toSmf(ref));
+
+        for (double amt : {0.3, 1.0}) {
+            auto p = base; p.groove = amt; p.humanize = amt;
+            const auto c = gen::generateComposition(p, 126);
+            CHECK(c.tracks.size() == ref.tracks.size());
+            CHECK(key(c) == key(ref));  // mesmas notas e alturas: nada criado nem removido
+            CHECK(midi::toSmf(c) == midi::toSmf(gen::generateComposition(p, 126)));  // determinismo
+            for (std::size_t ti = 0; ti < c.tracks.size(); ++ti) {
+                const auto& t = c.tracks[ti];
+                const auto& r = ref.tracks[ti];
+                CHECK(t.notes.size() == r.notes.size());
+                for (const auto& n : t.notes) {
+                    CHECK(n.velocity >= 1 && n.velocity <= 127);
+                    CHECK(n.start >= 0.0 && n.length > 0.0);
+                    CHECK(n.start + n.length <= p.bars * p.beatsPerBar + 1e-6);
+                    CHECK(n.channel == static_cast<int>(ti));
+                }
+                if (ti < 4)
+                    for (std::size_t i = 0; i + 1 < t.notes.size(); ++i)
+                        CHECK(t.notes[i].start + t.notes[i].length <= t.notes[i + 1].start + 1e-9);  // monofonia
+            }
+            // deslocamento maximo de timing: humanize 0.03 + groove 0.03 (beats)
+            double maxShift = 0.0;
+            for (std::size_t ti = 0; ti < c.tracks.size(); ++ti) {
+                std::vector<double> a, b;
+                for (const auto& n : c.tracks[ti].notes) a.push_back(n.start);
+                for (const auto& n : ref.tracks[ti].notes) b.push_back(n.start);
+                std::sort(a.begin(), a.end()); std::sort(b.begin(), b.end());
+                for (std::size_t i = 0; i < a.size() && i < b.size(); ++i) maxShift = std::max(maxShift, std::fabs(a[i] - b[i]));
+            }
+            CHECK(maxShift <= 0.06 * amt + 1e-6);
+        }
+    }
+    // groove sozinho: a batida forte soa mais forte que a semicolcheia fraca e o timing da grade forte nao muda
+    {
+        gen::GenParams p; p.bars = 4; p.density = 1.0; p.groove = 1.0; p.seed = 3;
+        const auto c = gen::generateComposition(p, 126);
+        const auto& lead = c.tracks[2];
+        double s0 = 0, s1 = 0; int n0 = 0, n1 = 0;
+        for (const auto& n : lead.notes) {
+            const int step = static_cast<int>(std::lround(n.start / 0.25));
+            if (step % 4 == 0 && std::fabs(n.start - step * 0.25) < 1e-6) { s0 += n.velocity; ++n0; }
+            if (step % 4 == 1) { s1 += n.velocity; ++n1; }
+        }
+        CHECK(n0 > 0 && n1 > 0);
+        if (n0 && n1) CHECK(s0 / n0 > s1 / n1 + 5);
+    }
+    // humanize muda de fato o timing
+    {
+        gen::GenParams p; p.bars = 4; p.seed = 2; p.humanize = 1.0;
+        gen::GenParams q = p; q.humanize = 0.0;
+        CHECK(midi::toSmf(gen::generateComposition(p, 120)) != midi::toSmf(gen::generateComposition(q, 120)));
+    }
+    // acordes continuam juntos (mesmo timing para notas que comecam juntas)
+    {
+        gen::GenParams p; p.bars = 4; p.seed = 4; p.humanize = 1.0;
+        const auto c = gen::generateComposition(p, 120);
+        for (const auto& grp : groupByStart(c.tracks[4])) CHECK(!grp.empty());
+        std::map<long, int> starts;
+        for (const auto& n : c.tracks[5].notes) starts[std::lround(n.start * 10000)]++;
+        for (const auto& kv : starts) CHECK(kv.second >= 2);  // pads: 2 vozes sempre juntas
+    }
+    CHECK(throws([] { gen::GenParams p; p.humanize = 1.5; p.validate(); }));
+    CHECK(throws([] { gen::GenParams p; p.groove = -0.1; p.validate(); }));
+}
+
 int main() {
     testRng();
     testPitchClassSet();
@@ -919,6 +1003,7 @@ int main() {
     testNoRests();
     testChordsAndPads();
     testFullComposition();
+    testGrooveHumanize();
     std::printf("%d verificacoes, %d falhas\n", g_checks, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

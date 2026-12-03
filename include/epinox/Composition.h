@@ -7,6 +7,7 @@
 #include "epinox/Chords.h"
 #include "epinox/Generators.h"
 #include "epinox/Harmony.h"
+#include "epinox/Humanize.h"
 #include "epinox/Lead.h"
 #include "epinox/Midi.h"
 
@@ -27,6 +28,8 @@ inline midi::Composition generateComposition(const GenParams& p, double bpm, boo
     if (withChords) c.tracks.push_back(generateChords(p, prog));
     if (withPads) c.tracks.push_back(generatePads(p, prog));
     if (p.arrange) applyArrangement(c, makeArrangement(p.bars));
+    applyGroove(c, p.groove);
+    applyHumanize(c, p.humanize, p.seed);
     return c;
 }
 

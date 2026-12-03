@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 — 2026-12-03
+Fase 6 (parte 1): Groove e Humanize.
+- `Humanize.h`: **GROOVE** acentua a grade de semicolcheias (batida forte > contratempo > fraca) e atrasa levemente as semicolcheias fracas das pistas monofônicas; sem aleatoriedade. **HUMANIZE** varia timing (até ±0,03 beat) e velocity (±14) de forma determinística pela seed; notas que começam juntas (acordes, pads) recebem o mesmo desvio.
+- Os dois só mexem em velocity e microtiming: não criam nem removem notas, não mudam alturas (a regra "sem respiros" continua valendo), o fim de cada nota não passa do original (o arranjo por seções continua respeitado) e as pistas monofônicas nunca se sobrepõem. Com 0 a saída é idêntica à anterior (padrão 0).
+- Plugin: sliders `GROOVE` e `HUMANIZE`. CLI: `--groove`, `--humanize`.
+- Testes: ~655 mil verificações. Quatro mutações de propósito (acordes sem timing comum, sem clamp monofônico, groove invertido, fim da nota movido) foram detectadas (9, 59, 1 e 280 falhas).
+- Ainda não feito na Fase 6: Mood, Complexity, Smart Variation e Pattern Evolution.
+- Não testado no Ableton: o plugin compila (arquivos do plugin checados localmente; build completo no CI).
+
 ## 0.5.0 — 2026-12-03
 Fase 5: Full Composition Engine.
 - **Baixo e Sub seguem a harmonia** (`BASS FOLLOWS CHORDS`, `bassFollowsHarmony`): a fundamental de cada compasso vem da mesma progressão de Lead/Arp/Chords/Pads. Padrão por vertente: ligado em Melodic Techno, Progressive House, House, Deep House, Afro House e Trance; desligado em Techno, Tribal e Minimal (continuam na tônica). A quantidade de golpes do baixo não muda.

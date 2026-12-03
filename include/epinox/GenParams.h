@@ -18,6 +18,8 @@ struct GenParams {
     double variation = 0.3;     // 0..1  quanto o padrao muda entre compassos / sai da tonica
     double swing = 0.0;         // 0..1
     double tension = 0.4;       // 0..1  riqueza dos acordes (7as, 9as); cresce ao longo da frase e resolve no inicio dela
+    double groove = 0.0;        // 0..1  acentos na grade e atraso das semicolcheias fracas (so velocity/microtiming)
+    double humanize = 0.0;      // 0..1  variacao de timing e velocity (so velocity/microtiming)
     double breath = 0.0;        // 0..1  chance de pausas ("respiros") no Lead e no Arp; 0 = nenhuma pausa
     bool bassFollowsHarmony = false;  // baixo e sub acompanham a fundamental do acorde (falso = so a tonica)
     bool arrange = false;       // arranjo por secoes (Intro, Build, Drop...): pistas entram e saem por secao
@@ -36,6 +38,8 @@ struct GenParams {
         if (leadOctave < 1 || leadOctave > 6) throw std::invalid_argument("leadOctave fora de 1..6");
         if (arpOctave < 1 || arpOctave > 6) throw std::invalid_argument("arpOctave fora de 1..6");
         if (tension < 0.0 || tension > 1.0) throw std::invalid_argument("tension fora de 0..1");
+        if (groove < 0.0 || groove > 1.0) throw std::invalid_argument("groove fora de 0..1");
+        if (humanize < 0.0 || humanize > 1.0) throw std::invalid_argument("humanize fora de 0..1");
         if (breath < 0.0 || breath > 1.0) throw std::invalid_argument("breath fora de 0..1");
         if (arpOctaves < 1 || arpOctaves > 3) throw std::invalid_argument("arpOctaves fora de 1..3");
     }
