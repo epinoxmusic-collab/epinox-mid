@@ -25,6 +25,8 @@ const char* const arpOcts = "arpOcts";
 const char* const genre = "genre";
 const char* const breath = "breath";
 const char* const groove = "groove";
+const char* const mood = "mood";
+const char* const complexity = "complexity";
 const char* const humanize = "humanize";
 const char* const leadSeq = "leadSeq";
 const char* const chordsOn = "chordsOn";
@@ -36,7 +38,7 @@ const char* const arrange = "arrange";
 
 const char* const kAllIds[] = {id::key,  id::scale,  id::bars,   id::density, id::variation, id::swing,
                                id::octave, id::seed, id::leadOn, id::arpOn,   id::arpDir,    id::arpOcts, id::genre, id::breath, id::leadSeq,
-                               id::chordsOn, id::padsOn, id::tension, id::bassFollow, id::arrange, id::groove, id::humanize};
+                               id::chordsOn, id::padsOn, id::tension, id::bassFollow, id::arrange, id::groove, id::humanize, id::mood, id::complexity};
 }  // namespace
 
 // Marca "sujo" quando qualquer parametro muda (pode ser chamado da thread de audio).
@@ -97,6 +99,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout EpinoxProcessor::createLayou
     layout.add(std::make_unique<AudioParameterBool>(ParameterID{id::padsOn, 1}, "Pads", true));
     layout.add(std::make_unique<AudioParameterFloat>(ParameterID{id::tension, 1}, "Tension",
                                                      NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.4f));
+    layout.add(std::make_unique<AudioParameterChoice>(ParameterID{id::mood, 1}, "Mood",
+                                                      StringArray{"Dark", "Neutral", "Bright"}, 1));
+    layout.add(std::make_unique<AudioParameterFloat>(ParameterID{id::complexity, 1}, "Complexity",
+                                                     NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.5f));
     layout.add(std::make_unique<AudioParameterFloat>(ParameterID{id::groove, 1}, "Groove",
                                                      NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.0f));
     layout.add(std::make_unique<AudioParameterFloat>(ParameterID{id::humanize, 1}, "Humanize",
@@ -140,6 +146,8 @@ epinox::gen::GenParams EpinoxProcessor::currentParams() const {
     p.breath = apvts.getRawParameterValue(id::breath)->load();
     p.tension = apvts.getRawParameterValue(id::tension)->load();
     p.groove = apvts.getRawParameterValue(id::groove)->load();
+    p.mood = static_cast<epinox::gen::Mood>(juce::jlimit(0, 2, juce::roundToInt(apvts.getRawParameterValue(id::mood)->load())));
+    p.complexity = apvts.getRawParameterValue(id::complexity)->load();
     p.humanize = apvts.getRawParameterValue(id::humanize)->load();
     p.leadSequenced = apvts.getRawParameterValue(id::leadSeq)->load() > 0.5f;
     p.bassFollowsHarmony = apvts.getRawParameterValue(id::bassFollow)->load() > 0.5f;

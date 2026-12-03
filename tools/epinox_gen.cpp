@@ -1,7 +1,7 @@
 // epinox_gen: gera Bass, Sub Bass, Lead, Arp, Chords e Pads e grava um .mid. Util para testar o core sem DAW.
 // Opcoes extras: --arp-dir up|down|updown|random  --arp-octaves 1..3  --lead 0|1  --arp 0|1  --chords 0|1  --pads 0|1  --tension 0..1
 // Vertentes: --genre "Techno|Melodic Techno|Progressive House|House|Deep House|Tribal|Afro House|Minimal|Trance"
-//   --breath 0..1 (pausas; 0 = nenhuma)  --lead-seq 0|1 (lead sequenciado)  --groove 0..1  --humanize 0..1  --follow 0|1 (baixo segue os acordes)  --arrange 0|1 (secoes)  --random 1 (sorteia tudo dentro da vertente)
+//   --breath 0..1 (pausas; 0 = nenhuma)  --lead-seq 0|1 (lead sequenciado)  --mood dark|neutral|bright  --complexity 0..1  --groove 0..1  --humanize 0..1  --follow 0|1 (baixo segue os acordes)  --arrange 0|1 (secoes)  --random 1 (sorteia tudo dentro da vertente)
 // Exemplo: epinox_gen --key F --scale "Minor" --bpm 132 --bars 8 --density 0.6 --seed 7 --out bass.mid
 #include <cstdio>
 #include <cstdlib>
@@ -52,6 +52,13 @@ int main(int argc, char** argv) {
                 else throw std::invalid_argument("--arp-dir: up|down|updown|random");
             }
             else if (k == "--genre") genreName = v;
+            else if (k == "--mood") {
+                if (v == "dark") p.mood = gen::Mood::Dark;
+                else if (v == "neutral") p.mood = gen::Mood::Neutral;
+                else if (v == "bright") p.mood = gen::Mood::Bright;
+                else throw std::invalid_argument("--mood: dark|neutral|bright");
+            }
+            else if (k == "--complexity") p.complexity = std::atof(v.c_str());
             else if (k == "--groove") p.groove = std::atof(v.c_str());
             else if (k == "--humanize") p.humanize = std::atof(v.c_str());
             else if (k == "--breath") p.breath = std::atof(v.c_str());
@@ -82,9 +89,9 @@ int main(int argc, char** argv) {
         if (randomize) {
             const auto seedIn = p.seed;
             Rng rng(seedIn);
-            const auto bars = p.bars; const auto breath = p.breath; const auto groove = p.groove; const auto humanize = p.humanize;
+            const auto bars = p.bars; const auto breath = p.breath; const auto groove = p.groove; const auto mood = p.mood; const auto complexity = p.complexity; const auto humanize = p.humanize;
             p = gen::randomizeParams(p, p.genre, rng);
-            p.bars = bars; p.breath = breath; p.groove = groove; p.humanize = humanize;
+            p.bars = bars; p.breath = breath; p.groove = groove; p.humanize = humanize; p.mood = mood; p.complexity = complexity;
             std::printf("random: %s %s, density %.2f, variation %.2f, swing %.2f, seed %llu\n", genreName.empty() ? "Techno" : genreName.c_str(),
                         p.scale.def().name.c_str(), p.density, p.variation, p.swing, static_cast<unsigned long long>(p.seed));
         }

@@ -13,8 +13,9 @@
 
 namespace epinox::gen {
 
-inline midi::Composition generateComposition(const GenParams& p, double bpm, bool withLead = true,
+inline midi::Composition generateComposition(const GenParams& params, double bpm, bool withLead = true,
                                              bool withArp = true, bool withChords = true, bool withPads = true) {
+    const GenParams p = effectiveParams(params);  // Mood e Complexity
     midi::Composition c;
     c.bpm = bpm;
     c.beatsPerBar = p.beatsPerBar;

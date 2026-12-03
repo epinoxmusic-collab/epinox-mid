@@ -987,6 +987,69 @@ static void testGrooveHumanize() {
     CHECK(throws([] { gen::GenParams p; p.groove = -0.1; p.validate(); }));
 }
 
+// ---------- Fase 6: Mood e Complexity ----------
+static void testMoodComplexity() {
+    using namespace epinox;
+    // neutro = nada muda (efetivos iguais) e a saida e identica
+    {
+        gen::GenParams p; p.variation = 0.37; p.tension = 0.41;
+        const auto e = gen::effectiveParams(p);
+        CHECK(e.variation == p.variation && e.tension == p.tension);
+        auto q = p; q.mood = gen::Mood::Neutral; q.complexity = 0.5;
+        CHECK(midi::toSmf(gen::generateComposition(p, 124)) == midi::toSmf(gen::generateComposition(q, 124)));
+    }
+    // efetivos sempre em 0..1 e monotonicos
+    for (int m = 0; m < 3; ++m)
+        for (double c = 0.0; c <= 1.0001; c += 0.1) {
+            gen::GenParams p; p.mood = static_cast<gen::Mood>(m); p.complexity = std::min(c, 1.0);
+            p.variation = 0.9; p.tension = 0.9;
+            const auto e = gen::effectiveParams(p);
+            CHECK(e.variation >= 0.0 && e.variation <= 1.0 && e.tension >= 0.0 && e.tension <= 1.0);
+            auto lo = p; lo.complexity = 0.0;
+            auto hi = p; hi.complexity = 1.0;
+            CHECK(gen::effectiveParams(lo).variation <= gen::effectiveParams(hi).variation);
+            CHECK(gen::effectiveParams(lo).tension <= gen::effectiveParams(hi).tension);
+        }
+    {
+        gen::GenParams d, n, b; d.mood = gen::Mood::Dark; b.mood = gen::Mood::Bright;
+        CHECK(gen::effectiveParams(d).tension > gen::effectiveParams(n).tension);
+        CHECK(gen::effectiveParams(n).tension > gen::effectiveParams(b).tension);
+    }
+    // efeito audivel: acordes mais ricos no Dark que no Bright; mais notas fora da tonica com complexidade alta
+    int richDark = 0, richBright = 0, offRootLow = 0, offRootHigh = 0;
+    for (std::uint64_t seed = 1; seed <= 40; ++seed) {
+        gen::GenParams p; p.bars = 8; p.seed = seed; p.bassFollowsHarmony = false;
+        auto d = p; d.mood = gen::Mood::Dark;
+        auto b = p; b.mood = gen::Mood::Bright;
+        richDark += static_cast<int>(gen::generateComposition(d, 124).tracks[4].notes.size());
+        richBright += static_cast<int>(gen::generateComposition(b, 124).tracks[4].notes.size());
+        auto lo = p; lo.complexity = 0.0; lo.variation = 0.3;
+        auto hi = p; hi.complexity = 1.0; hi.variation = 0.3;
+        for (const auto& n : gen::generateComposition(lo, 124).tracks[0].notes) offRootLow += (n.pitch % 12 != p.scale.root());
+        for (const auto& n : gen::generateComposition(hi, 124).tracks[0].notes) offRootHigh += (n.pitch % 12 != p.scale.root());
+    }
+    CHECK(richDark > richBright);
+    CHECK(offRootHigh > offRootLow);
+    // determinismo e validacao
+    {
+        gen::GenParams p; p.mood = gen::Mood::Dark; p.complexity = 0.8; p.seed = 6; p.bars = 8;
+        CHECK(midi::toSmf(gen::generateComposition(p, 124)) == midi::toSmf(gen::generateComposition(p, 124)));
+    }
+    CHECK(throws([] { gen::GenParams p; p.complexity = 1.2; p.validate(); }));
+    // Randomize: mood escolhe escala do clima quando a vertente tem; sem pausas nem nada de novo
+    for (int seed = 1; seed <= 200; ++seed) {
+        Rng rng(seed);
+        gen::GenParams base; base.mood = gen::Mood::Dark;
+        const auto r = gen::randomizeParams(base, gen::Genre::Techno, rng);  // Techno: Phrygian e HarmonicMinor sao escuras
+        CHECK(r.scale.id() == theory::ScaleId::Phrygian || r.scale.id() == theory::ScaleId::HarmonicMinor);
+        Rng rng2(seed);
+        gen::GenParams bb; bb.mood = gen::Mood::Bright;
+        const auto r2 = gen::randomizeParams(bb, gen::Genre::Minimal, rng2);  // Minimal nao tem escala clara: usa todas
+        CHECK(r2.scale.id() == theory::ScaleId::Minor || r2.scale.id() == theory::ScaleId::Phrygian);
+        CHECK(r.mood == gen::Mood::Dark && r.complexity == base.complexity);
+    }
+}
+
 int main() {
     testRng();
     testPitchClassSet();
@@ -1004,6 +1067,7 @@ int main() {
     testChordsAndPads();
     testFullComposition();
     testGrooveHumanize();
+    testMoodComplexity();
     std::printf("%d verificacoes, %d falhas\n", g_checks, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

@@ -129,6 +129,8 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     setupLabel(seedL_, "SEED");
     setupLabel(genreL_, "GENRE");
     setupLabel(breathL_, "BREATH");
+    setupLabel(moodL_, "MOOD");
+    setupLabel(complexityL_, "COMPLEXITY");
     setupLabel(grooveL_, "GROOVE");
     setupLabel(humanizeL_, "HUMANIZE");
     setupLabel(tensionL_, "TENSION");
@@ -148,7 +150,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
         s.setTextBoxStyle(juce::Slider::TextBoxRight, false, 52, 20);
         addAndMakeVisible(s);
     };
-    for (auto* s : {&density_, &variation_, &swing_, &octave_, &seed_, &arpOcts_, &breath_, &tension_, &groove_, &humanize_})
+    for (auto* s : {&density_, &variation_, &swing_, &octave_, &seed_, &arpOcts_, &breath_, &tension_, &groove_, &humanize_, &complexity_})
         setupSlider(*s, juce::Slider::LinearHorizontal);
     seed_.setNumDecimalPlacesToDisplay(0);
     octave_.setNumDecimalPlacesToDisplay(0);
@@ -157,6 +159,8 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     setupLabel(arpDirL_, "ARP DIRECTION");
     setupLabel(arpOctsL_, "ARP OCTAVES");
     arpDirBox_.addItemList({"Up", "Down", "Up/Down", "Random"}, 1);
+    moodBox_.addItemList({"Dark", "Neutral", "Bright"}, 1);
+    addAndMakeVisible(moodBox_);
     addAndMakeVisible(arpDirBox_);
 
     // Vertente: ao escolher, aplica o preset dela. Sem ComboBoxAttachment de proposito: o attachment dispara
@@ -203,6 +207,8 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     leadA_ = std::make_unique<BA>(proc_.apvts, "leadOn", leadBtn_);
     arpA_ = std::make_unique<BA>(proc_.apvts, "arpOn", arpBtn_);
     arpDirA_ = std::make_unique<CA>(proc_.apvts, "arpDir", arpDirBox_);
+    moodA_ = std::make_unique<CA>(proc_.apvts, "mood", moodBox_);
+    complexityA_ = std::make_unique<SA>(proc_.apvts, "complexity", complexity_);
     arpOctsA_ = std::make_unique<SA>(proc_.apvts, "arpOcts", arpOcts_);
 
     keyA_ = std::make_unique<CA>(proc_.apvts, "key", keyBox_);
@@ -237,7 +243,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     status_.setColour(juce::Label::textColourId, kDim);
     addAndMakeVisible(status_);
 
-    setSize(760, 875);
+    setSize(760, 935);
     startTimerHz(5);
 }
 
@@ -310,6 +316,10 @@ void EpinoxEditor::resized() {
         arpBtn_.setBounds(b.removeFromTop(26));
     }
     {
+        auto rowMood = r.removeFromTop(48);  // clima da faixa
+        place(moodL_, moodBox_, rowMood.removeFromLeft(rowMood.getWidth() / 3));
+    }
+    {
         auto row3 = r.removeFromTop(30);  // sequenced lead, chords, pads
         const int w3 = row3.getWidth() / 3;
         leadSeqBtn_.setBounds(row3.removeFromLeft(w3).reduced(4, 2));
@@ -334,6 +344,7 @@ void EpinoxEditor::resized() {
     slider(swingL_, swing_);
     slider(breathL_, breath_);
     slider(tensionL_, tension_);
+    slider(complexityL_, complexity_);
     slider(grooveL_, groove_);
     slider(humanizeL_, humanize_);
     slider(octaveL_, octave_);

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 — 2026-12-03
+Fase 6 (parte 2): Mood e Complexity.
+- `GenParams::mood` (Dark, Neutral, Bright) e `complexity` (0..1, neutro em 0,5), aplicados por `effectiveParams()` no início de `generateComposition`. **Complexity** soma `0,5 × (complexity − 0,5)` à variação (baixo, lead, arp, sub saem mais da tônica) e à tensão (acordes com mais 7ªs e 9ªs). **Mood** soma à tensão: Dark +0,25, Bright −0,15. Com Neutral e 0,5 a saída é idêntica à anterior.
+- `Randomize` respeita o Mood: Dark sorteia entre as escalas escuras da vertente (Phrygian, Harmonic Minor, Locrian) e Bright entre as claras (Major, Lydian, Mixolydian, Pentatonic); se a vertente não tem escala daquele clima, usa todas as dela.
+- Plugin: seletor `MOOD` e slider `COMPLEXITY`. CLI: `--mood dark|neutral|bright`, `--complexity`.
+- Testes: ~655 mil verificações. Quatro mutações de propósito (Mood sem efeito, Complexity sem efeito, composição ignorando os parâmetros efetivos, Randomize ignorando o Mood) foram detectadas (3, 1, 2 e 99 falhas).
+- Mood e Complexity só ajustam tensão e variação; não mudam a escala escolhida pelo usuário nem criam pausas.
+- Ainda não feito na Fase 6: Smart Variation e Pattern Evolution.
+- Não testado no Ableton: o plugin compila (arquivos do plugin checados localmente; build completo no CI).
+
 ## 0.6.0 — 2026-12-03
 Fase 6 (parte 1): Groove e Humanize.
 - `Humanize.h`: **GROOVE** acentua a grade de semicolcheias (batida forte > contratempo > fraca) e atrasa levemente as semicolcheias fracas das pistas monofônicas; sem aleatoriedade. **HUMANIZE** varia timing (até ±0,03 beat) e velocity (±14) de forma determinística pela seed; notas que começam juntas (acordes, pads) recebem o mesmo desvio.

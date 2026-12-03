@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 #include "epinox/GenParams.h"
 #include "epinox/Genre.h"
@@ -21,8 +22,19 @@ inline GenParams randomizeParams(GenParams base, Genre genre, Rng& rng) {
     const auto& pr = genreProfile(genre);
     auto between = [&](double a, double b) { return detail::round2(a + (b - a) * rng.uniform()); };
     base.genre = genre;
-    base.scale = theory::Scale(rng.range(0, 11),
-                               pr.scales[static_cast<std::size_t>(rng.range(0, static_cast<int>(pr.scales.size()) - 1))]);
+    // Mood: entre as escalas da vertente, prefere as escuras (Dark) ou as claras (Bright)
+    std::vector<int> pool;
+    for (int id : pr.scales) {
+        const bool darkScale = id == theory::ScaleId::Phrygian || id == theory::ScaleId::HarmonicMinor ||
+                               id == theory::ScaleId::Locrian;
+        const bool brightScale = id == theory::ScaleId::Major || id == theory::ScaleId::Lydian ||
+                                 id == theory::ScaleId::Mixolydian || id == theory::ScaleId::Pentatonic;
+        if (base.mood == Mood::Neutral || (base.mood == Mood::Dark && darkScale) ||
+            (base.mood == Mood::Bright && brightScale))
+            pool.push_back(id);
+    }
+    if (pool.empty()) pool = pr.scales;  // a vertente nao tem escala desse clima: usa todas
+    base.scale = theory::Scale(rng.range(0, 11), pool[static_cast<std::size_t>(rng.range(0, static_cast<int>(pool.size()) - 1))]);
     base.density = between(pr.densityMin, pr.densityMax);
     base.variation = between(pr.variationMin, pr.variationMax);
     base.swing = between(pr.swingMin, pr.swingMax);
