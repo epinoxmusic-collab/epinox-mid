@@ -1038,6 +1038,18 @@ static void testMoodComplexity() {
         CHECK(midi::toSmf(gen::generateComposition(p, 124)) == midi::toSmf(gen::generateComposition(p, 124)));
     }
     CHECK(throws([] { gen::GenParams p; p.complexity = 1.2; p.validate(); }));
+    // ligar/desligar Bass e Sub (painel de camadas): as demais pistas nao mudam
+    {
+        gen::GenParams p; p.bars = 4; p.seed = 8;
+        const auto all = gen::generateComposition(p, 124);
+        const auto noBass = gen::generateComposition(p, 124, true, true, true, true, false, true);
+        const auto noSub = gen::generateComposition(p, 124, true, true, true, true, true, false);
+        CHECK(all.tracks.size() == 6 && noBass.tracks.size() == 5 && noSub.tracks.size() == 5);
+        CHECK(noBass.tracks[0].name == "Sub Bass" && noSub.tracks[1].name == "Lead");
+        CHECK(noBass.tracks[0].notes.size() == all.tracks[1].notes.size());
+        CHECK(noSub.tracks[0].notes.size() == all.tracks[0].notes.size());
+        CHECK(noSub.tracks[1].notes.size() == all.tracks[2].notes.size());
+    }
     // Randomize: mood escolhe escala do clima quando a vertente tem; sem pausas nem nada de novo
     for (int seed = 1; seed <= 200; ++seed) {
         Rng rng(seed);

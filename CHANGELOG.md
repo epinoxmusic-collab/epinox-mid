@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0 — 2026-12-07
+Interface redesenhada na direção de `docs/ui-mockup.png`.
+- Janela 1100×740. Cabeçalho neon (EPINOX MIDI / EPINOX MUSIC / COMPOSE · CREATE · INSPIRE).
+- Barra superior: vertente/preset com setas `<` `>`, tonalidade, escala, botão `GENERATE` (nova seed), duração em compassos e `INTENSITY` (= densidade).
+- Menu lateral com 5 páginas que trocam a faixa de controles abaixo do piano roll: COMPOSER (Mood, Complexity, Variation, Seed), HARMONY (Tension, Bass Octave, Bass Follows Chords, Sequenced Lead), RHYTHM (Swing, Groove, Humanize, Breath), ARP (direção, oitavas), STRUCTURE (Arrangement).
+- Abas de seção sobre o piano roll: `ALL` mais Intro, Build, Drop, Break, Outro quando o arranjo está ligado; clicar numa aba mostra só aquela seção.
+- Painel `LAYERS` com liga/desliga por pista (novos `Bass` e `Sub Bass`, além de Lead, Arp, Chords, Pads) e resumo do padrão atual.
+- Rodapé: `RANDOMIZE`, `EXPORT MIDI`, arrastar o `.mid`. Notas do piano roll com brilho suave.
+- Core: `generateComposition` ganhou `withBass` e `withSub` (teste novo); parâmetros `bassOn` e `subOn`.
+- Não há ainda no plugin: preset salvo por nome, intensidade com espectro, efeitos globais (Reverb/Delay/Chorus/Filter) e percussão do mockup; o plugin só gera MIDI.
+- Não testado no Ableton: o layout compila (arquivos do plugin checados localmente; build completo no CI), mas não consegui abrir a janela aqui, então o visual precisa da sua conferência.
+
 ## 0.7.1 — 2026-12-07
 Correção.
 - Teste de Complexity percorria uma composição temporária (`gerar(...).tracks[0].notes`), deixando a referência solta (comportamento indefinido; o MSVC falhou no CI do 0.7.0 e o GCC passou por sorte). Agora a composição é guardada numa variável. A v0.7.0 não deve ser usada: o job do Windows falhou, então não há instalador dela.

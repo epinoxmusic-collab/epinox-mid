@@ -1,5 +1,7 @@
 #include "PluginEditor.h"
 
+#include "epinox/Arrangement.h"
+
 namespace {
 const juce::Colour kBlack(0xff0b0d0c), kGraphite(0xff1a1d1b), kPanel(0xff232724);
 const juce::Colour kNeon(0xff39ff14), kDim(0xff7a8a78), kSub(0xff00c2a8);
@@ -54,7 +56,7 @@ void PianoRollView::timerCallback() {
 void PianoRollView::paint(juce::Graphics& g) {
     auto r = getLocalBounds().toFloat();
     g.setColour(kGraphite);
-    g.fillRoundedRectangle(r, 6.0f);
+    g.fillRoundedRectangle(r, 8.0f);
 
     double total = 0.0;
     int lo = 127, hi = 0;
@@ -66,23 +68,35 @@ void PianoRollView::paint(juce::Graphics& g) {
         }
     if (total <= 0.0) return;
     lo -= 1; hi += 1;
+    const double v0 = viewEnd_ > viewStart_ ? viewStart_ : 0.0;
+    const double v1 = viewEnd_ > viewStart_ ? std::min(viewEnd_, total) : total;
+    const double span = std::max(1.0, v1 - v0);
     const float w = r.getWidth(), h = r.getHeight();
-    const float pxBeat = w / static_cast<float>(total);
+    const float pxBeat = w / static_cast<float>(span);
 
-    for (int beat = 0; beat <= static_cast<int>(total); ++beat) {
+    g.saveState();
+    g.reduceClipRegion(r.toNearestInt());
+    for (int beat = static_cast<int>(std::ceil(v0)); beat <= static_cast<int>(v1); ++beat) {
         const bool bar = beat % comp_.beatsPerBar == 0;
         g.setColour(juce::Colours::white.withAlpha(bar ? 0.18f : 0.06f));
-        g.drawVerticalLine(static_cast<int>(r.getX() + beat * pxBeat), r.getY(), r.getBottom());
+        g.drawVerticalLine(static_cast<int>(r.getX() + static_cast<float>(beat - v0) * pxBeat), r.getY(), r.getBottom());
     }
     const float rowH = h / static_cast<float>(hi - lo + 1);
     for (std::size_t ti = 0; ti < comp_.tracks.size(); ++ti) {
-        g.setColour(trackColour(comp_.tracks[ti].name).withAlpha(0.9f));
+        const auto colour = trackColour(comp_.tracks[ti].name);
         for (const auto& n : comp_.tracks[ti].notes) {
-            const float x = r.getX() + static_cast<float>(n.start) * pxBeat;
+            if (n.end() <= v0 || n.start >= v1) continue;
+            const float x = r.getX() + static_cast<float>(n.start - v0) * pxBeat;
             const float y = r.getBottom() - static_cast<float>(n.pitch - lo + 1) * rowH;
-            g.fillRect(x, y, std::max(2.0f, static_cast<float>(n.length) * pxBeat - 1.0f), std::max(2.0f, rowH - 1.0f));
+            const float nw = std::max(2.0f, static_cast<float>(n.length) * pxBeat - 1.0f);
+            const float nh = std::max(2.0f, rowH - 1.0f);
+            g.setColour(colour.withAlpha(0.22f));  // brilho suave
+            g.fillRoundedRectangle(x - 1.0f, y - 1.0f, nw + 2.0f, nh + 2.0f, 2.0f);
+            g.setColour(colour.withAlpha(0.95f));
+            g.fillRoundedRectangle(x, y, nw, nh, 1.5f);
         }
     }
+    g.restoreState();
 }
 
 // ---------------------------------------------------------------- drag handle
@@ -119,21 +133,23 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
         l.setJustificationType(juce::Justification::centredLeft);
         addAndMakeVisible(l);
     };
+    setupLabel(genreL_, "PRESET / GENRE");
     setupLabel(keyL_, "KEY");
     setupLabel(scaleL_, "SCALE");
-    setupLabel(barsL_, "BARS");
-    setupLabel(densityL_, "DENSITY");
-    setupLabel(variationL_, "VARIATION");
-    setupLabel(swingL_, "SWING");
-    setupLabel(octaveL_, "OCTAVE");
-    setupLabel(seedL_, "SEED");
-    setupLabel(genreL_, "GENRE");
-    setupLabel(breathL_, "BREATH");
+    setupLabel(barsL_, "LENGTH (BARS)");
+    setupLabel(densityL_, "INTENSITY");
     setupLabel(moodL_, "MOOD");
+    setupLabel(variationL_, "VARIATION");
     setupLabel(complexityL_, "COMPLEXITY");
+    setupLabel(seedL_, "SEED");
+    setupLabel(tensionL_, "TENSION");
+    setupLabel(octaveL_, "BASS OCTAVE");
+    setupLabel(swingL_, "SWING");
     setupLabel(grooveL_, "GROOVE");
     setupLabel(humanizeL_, "HUMANIZE");
-    setupLabel(tensionL_, "TENSION");
+    setupLabel(breathL_, "BREATH");
+    setupLabel(arpDirL_, "ARP DIRECTION");
+    setupLabel(arpOctsL_, "ARP OCTAVES");
 
     {
         const char* names[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
@@ -142,26 +158,20 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
             scaleBox_.addItem(epinox::theory::ScaleLibrary::instance().get(i).name, i + 1);
         const int bars[7] = {1, 2, 4, 8, 16, 32, 64};
         for (int i = 0; i < 7; ++i) barsBox_.addItem(juce::String(bars[i]), i + 1);
+        moodBox_.addItemList({"Dark", "Neutral", "Bright"}, 1);
+        arpDirBox_.addItemList({"Up", "Down", "Up/Down", "Random"}, 1);
     }
-    for (auto* c : {&keyBox_, &scaleBox_, &barsBox_}) addAndMakeVisible(c);
+    for (auto* c : {&keyBox_, &scaleBox_, &barsBox_, &moodBox_, &arpDirBox_}) addAndMakeVisible(c);
 
-    auto setupSlider = [this](juce::Slider& s, juce::Slider::SliderStyle st) {
-        s.setSliderStyle(st);
-        s.setTextBoxStyle(juce::Slider::TextBoxRight, false, 52, 20);
-        addAndMakeVisible(s);
-    };
-    for (auto* s : {&density_, &variation_, &swing_, &octave_, &seed_, &arpOcts_, &breath_, &tension_, &groove_, &humanize_, &complexity_})
-        setupSlider(*s, juce::Slider::LinearHorizontal);
+    for (auto* s : {&density_, &variation_, &complexity_, &seed_, &tension_, &octave_, &swing_, &groove_, &humanize_,
+                    &breath_, &arpOcts_}) {
+        s->setSliderStyle(juce::Slider::LinearHorizontal);
+        s->setTextBoxStyle(juce::Slider::TextBoxRight, false, 52, 20);
+        addAndMakeVisible(*s);
+    }
     seed_.setNumDecimalPlacesToDisplay(0);
     octave_.setNumDecimalPlacesToDisplay(0);
     arpOcts_.setNumDecimalPlacesToDisplay(0);
-
-    setupLabel(arpDirL_, "ARP DIRECTION");
-    setupLabel(arpOctsL_, "ARP OCTAVES");
-    arpDirBox_.addItemList({"Up", "Down", "Up/Down", "Random"}, 1);
-    moodBox_.addItemList({"Dark", "Neutral", "Bright"}, 1);
-    addAndMakeVisible(moodBox_);
-    addAndMakeVisible(arpDirBox_);
 
     // Vertente: ao escolher, aplica o preset dela. Sem ComboBoxAttachment de proposito: o attachment dispara
     // onChange tambem quando o host/estado salvo muda o parametro, e isso nao pode sobrescrever os controles.
@@ -178,54 +188,85 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
                             "-" + juce::String(pr.bpmMax),
                         juce::dontSendNotification);
     };
+    genrePrev_.onClick = [this] {
+        const int n = epinox::gen::kGenreCount;
+        genreBox_.setSelectedItemIndex((genreBox_.getSelectedItemIndex() + n - 1) % n, juce::sendNotificationSync);
+    };
+    genreNext_.onClick = [this] {
+        genreBox_.setSelectedItemIndex((genreBox_.getSelectedItemIndex() + 1) % epinox::gen::kGenreCount,
+                                       juce::sendNotificationSync);
+    };
     addAndMakeVisible(genreBox_);
+    addAndMakeVisible(genrePrev_);
+    addAndMakeVisible(genreNext_);
 
-    for (auto* b : {&leadSeqBtn_, &chordsBtn_, &padsBtn_, &bassFollowBtn_, &arrangeBtn_}) {
-        b->setColour(juce::ToggleButton::textColourId, kNeon);
-        b->setColour(juce::ToggleButton::tickColourId, kNeon);
-        addAndMakeVisible(*b);
-    }
+    auto styleToggle = [this](juce::ToggleButton& b, juce::Colour c) {
+        b.setColour(juce::ToggleButton::textColourId, juce::Colours::white);
+        b.setColour(juce::ToggleButton::tickColourId, c);
+        b.setColour(juce::ToggleButton::tickDisabledColourId, kDim);
+        addAndMakeVisible(b);
+    };
+    styleToggle(bassBtn_, kNeon);
+    styleToggle(subBtn_, kSub);
+    styleToggle(leadBtn_, kLead);
+    styleToggle(arpBtn_, kArp);
+    styleToggle(chordsBtn_, kChords);
+    styleToggle(padsBtn_, kPads);
+    for (auto* b : {&leadSeqBtn_, &bassFollowBtn_, &arrangeBtn_}) styleToggle(*b, kNeon);
     leadSeqBtn_.setTooltip("Lead toca todos os passos, sem pausas");
     bassFollowBtn_.setTooltip("Baixo e sub tocam a fundamental do acorde de cada compasso");
-    arrangeBtn_.setTooltip("Arranjo por secoes: Intro, Build, Drop, Breakdown, Outro (use 16+ compassos)");
-    bassFollowA_ = std::make_unique<BA>(proc_.apvts, "bassFollow", bassFollowBtn_);
-    arrangeA_ = std::make_unique<BA>(proc_.apvts, "arrange", arrangeBtn_);
-    chordsA_ = std::make_unique<BA>(proc_.apvts, "chordsOn", chordsBtn_);
-    padsA_ = std::make_unique<BA>(proc_.apvts, "padsOn", padsBtn_);
-    tensionA_ = std::make_unique<SA>(proc_.apvts, "tension", tension_);
-    leadSeqA_ = std::make_unique<BA>(proc_.apvts, "leadSeq", leadSeqBtn_);
-    breathA_ = std::make_unique<SA>(proc_.apvts, "breath", breath_);
-    grooveA_ = std::make_unique<SA>(proc_.apvts, "groove", groove_);
-    humanizeA_ = std::make_unique<SA>(proc_.apvts, "humanize", humanize_);
+    arrangeBtn_.setTooltip("Arranjo por secoes: Intro, Build, Drop, Break, Outro (use 16+ compassos)");
+    arrangeNote_.setText("Divide a faixa em Intro, Build, Drop, Break e Outro. Use 16 compassos ou mais.",
+                         juce::dontSendNotification);
+    arrangeNote_.setFont(fontOf(12.0f));
+    arrangeNote_.setColour(juce::Label::textColourId, kDim);
+    addAndMakeVisible(arrangeNote_);
 
-    for (auto* b : {&leadBtn_, &arpBtn_}) {
-        b->setColour(juce::ToggleButton::textColourId, kNeon);
-        b->setColour(juce::ToggleButton::tickColourId, kNeon);
-        b->setColour(juce::ToggleButton::tickDisabledColourId, kDim);
-        addAndMakeVisible(*b);
+    // menu lateral: cada botao mostra um grupo de controles na faixa abaixo do piano roll
+    const char* pageNames[5] = {"COMPOSER", "HARMONY", "RHYTHM", "ARP", "STRUCTURE"};
+    for (int i = 0; i < 5; ++i) {
+        auto& b = pageBtns_[static_cast<std::size_t>(i)];
+        b.setButtonText(pageNames[i]);
+        b.setRadioGroupId(1);
+        b.setClickingTogglesState(true);
+        b.setColour(juce::TextButton::buttonOnColourId, kNeon.withAlpha(0.85f));
+        b.onClick = [this, i] { showPage(i); };
+        addAndMakeVisible(b);
     }
-    leadA_ = std::make_unique<BA>(proc_.apvts, "leadOn", leadBtn_);
-    arpA_ = std::make_unique<BA>(proc_.apvts, "arpOn", arpBtn_);
-    arpDirA_ = std::make_unique<CA>(proc_.apvts, "arpDir", arpDirBox_);
-    moodA_ = std::make_unique<CA>(proc_.apvts, "mood", moodBox_);
-    complexityA_ = std::make_unique<SA>(proc_.apvts, "complexity", complexity_);
-    arpOctsA_ = std::make_unique<SA>(proc_.apvts, "arpOcts", arpOcts_);
+    pages_ = {
+        {{&moodL_, &moodBox_}, {&complexityL_, &complexity_}, {&variationL_, &variation_}, {&seedL_, &seed_}},
+        {{&tensionL_, &tension_}, {&octaveL_, &octave_}, {nullptr, &bassFollowBtn_}, {nullptr, &leadSeqBtn_}},
+        {{&swingL_, &swing_}, {&grooveL_, &groove_}, {&humanizeL_, &humanize_}, {&breathL_, &breath_}},
+        {{&arpDirL_, &arpDirBox_}, {&arpOctsL_, &arpOcts_}},
+        {{nullptr, &arrangeBtn_}, {nullptr, &arrangeNote_}},
+    };
 
-    keyA_ = std::make_unique<CA>(proc_.apvts, "key", keyBox_);
-    scaleA_ = std::make_unique<CA>(proc_.apvts, "scale", scaleBox_);
-    barsA_ = std::make_unique<CA>(proc_.apvts, "bars", barsBox_);
-    densityA_ = std::make_unique<SA>(proc_.apvts, "density", density_);
-    variationA_ = std::make_unique<SA>(proc_.apvts, "variation", variation_);
-    swingA_ = std::make_unique<SA>(proc_.apvts, "swing", swing_);
-    octaveA_ = std::make_unique<SA>(proc_.apvts, "octave", octave_);
-    seedA_ = std::make_unique<SA>(proc_.apvts, "seed", seed_);
+    auto a = [this](auto& ptr, const char* id, auto& comp) {
+        using T = typename std::remove_reference_t<decltype(ptr)>::element_type;
+        ptr = std::make_unique<T>(proc_.apvts, id, comp);
+    };
+    a(keyA_, "key", keyBox_);       a(scaleA_, "scale", scaleBox_);   a(barsA_, "bars", barsBox_);
+    a(moodA_, "mood", moodBox_);    a(arpDirA_, "arpDir", arpDirBox_);
+    a(densityA_, "density", density_);       a(variationA_, "variation", variation_);
+    a(complexityA_, "complexity", complexity_); a(seedA_, "seed", seed_);
+    a(tensionA_, "tension", tension_);       a(octaveA_, "octave", octave_);
+    a(swingA_, "swing", swing_);             a(grooveA_, "groove", groove_);
+    a(humanizeA_, "humanize", humanize_);    a(breathA_, "breath", breath_);
+    a(arpOctsA_, "arpOcts", arpOcts_);
+    a(leadSeqA_, "leadSeq", leadSeqBtn_);    a(bassFollowA_, "bassFollow", bassFollowBtn_);
+    a(arrangeA_, "arrange", arrangeBtn_);
+    a(bassA_, "bassOn", bassBtn_);           a(subA_, "subOn", subBtn_);
+    a(leadA_, "leadOn", leadBtn_);           a(arpA_, "arpOn", arpBtn_);
+    a(chordsA_, "chordsOn", chordsBtn_);     a(padsA_, "padsOn", padsBtn_);
 
-    newSeedBtn_.onClick = [this] { proc_.randomizeSeed(); };
+    generateBtn_.setColour(juce::TextButton::buttonColourId, kNeon.withAlpha(0.18f));
+    generateBtn_.setColour(juce::TextButton::textColourOffId, kNeon);
+    generateBtn_.onClick = [this] { proc_.randomizeSeed(); };
     randomizeBtn_.onClick = [this] {
         proc_.randomizeAll();
         status_.setText("Randomize: tonalidade, escala e controles sorteados dentro da vertente", juce::dontSendNotification);
     };
-    saveBtn_.onClick = [this] {
+    exportBtn_.onClick = [this] {
         const auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("Epinox");
         auto name = proc_.describePattern().retainCharacters("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 #|");
         name = name.replace("|", "-").replace("#", "s").trim().replace("  ", " ").replace(" ", "_");
@@ -233,17 +274,24 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
         status_.setText(proc_.writeMidiFile(file) ? "Saved: " + file.getFullPathName() : "Could not save file",
                         juce::dontSendNotification);
     };
-    addAndMakeVisible(newSeedBtn_);
+    addAndMakeVisible(generateBtn_);
     addAndMakeVisible(randomizeBtn_);
-    addAndMakeVisible(saveBtn_);
+    addAndMakeVisible(exportBtn_);
     addAndMakeVisible(drag_);
     addAndMakeVisible(roll_);
 
     status_.setFont(fontOf(11.0f));
     status_.setColour(juce::Label::textColourId, kDim);
     addAndMakeVisible(status_);
+    infoL_.setFont(fontOf(11.0f));
+    infoL_.setColour(juce::Label::textColourId, kDim);
+    infoL_.setJustificationType(juce::Justification::topLeft);
+    addAndMakeVisible(infoL_);
 
-    setSize(760, 935);
+    pageBtns_[0].setToggleState(true, juce::dontSendNotification);
+    setSize(1100, 740);
+    showPage(0);
+    rebuildSections();
     startTimerHz(5);
 }
 
@@ -252,9 +300,57 @@ EpinoxEditor::~EpinoxEditor() {
     setLookAndFeel(nullptr);
 }
 
+void EpinoxEditor::showPage(int page) {
+    page_ = juce::jlimit(0, static_cast<int>(pages_.size()) - 1, page);
+    for (std::size_t i = 0; i < pages_.size(); ++i)
+        for (const auto& it : pages_[i]) {
+            const bool vis = static_cast<int>(i) == page_;
+            if (it.label) it.label->setVisible(vis);
+            it.comp->setVisible(vis);
+        }
+    resized();
+    repaint();
+}
+
+void EpinoxEditor::rebuildSections() {
+    const auto p = proc_.currentParams();
+    sectionBars_ = p.bars;
+    sectionArrange_ = p.arrange;
+    sectionBtns_.clear();
+    std::vector<std::pair<juce::String, int>> tabs;  // nome, indice
+    tabs.push_back({"ALL", 0});
+    if (p.arrange)
+        for (const auto& s : epinox::gen::makeArrangement(p.bars)) tabs.push_back({juce::String(s.name).toUpperCase(), 0});
+    for (std::size_t i = 0; i < tabs.size(); ++i) {
+        auto b = std::make_unique<juce::TextButton>(tabs[i].first);
+        b->setRadioGroupId(2);
+        b->setClickingTogglesState(true);
+        b->setColour(juce::TextButton::buttonOnColourId, kNeon.withAlpha(0.85f));
+        b->onClick = [this, i] { selectSection(static_cast<int>(i)); };
+        addAndMakeVisible(*b);
+        sectionBtns_.push_back(std::move(b));
+    }
+    sectionSelected_ = 0;
+    sectionBtns_[0]->setToggleState(true, juce::dontSendNotification);
+    roll_.setView(0.0, 0.0);
+    resized();
+}
+
+void EpinoxEditor::selectSection(int index) {
+    sectionSelected_ = index;
+    if (index <= 0 || !sectionArrange_) { roll_.setView(0.0, 0.0); return; }
+    const auto secs = epinox::gen::makeArrangement(sectionBars_);
+    const auto& s = secs[static_cast<std::size_t>(index - 1)];
+    const double bpb = proc_.currentParams().beatsPerBar;
+    roll_.setView(s.startBar * bpb, (s.startBar + s.bars) * bpb);
+}
+
 void EpinoxEditor::timerCallback() {
     const int g = juce::roundToInt(proc_.apvts.getRawParameterValue("genre")->load());
     if (genreBox_.getSelectedItemIndex() != g) genreBox_.setSelectedItemIndex(g, juce::dontSendNotification);
+    const auto p = proc_.currentParams();
+    if (p.bars != sectionBars_ || p.arrange != sectionArrange_) rebuildSections();
+    infoL_.setText(proc_.describePattern(), juce::dontSendNotification);
 }
 
 juce::File EpinoxEditor::tempMidiFile() const {
@@ -264,102 +360,142 @@ juce::File EpinoxEditor::tempMidiFile() const {
 }
 
 void EpinoxEditor::paint(juce::Graphics& g) {
-    g.fillAll(kBlack);
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff0d2a14), 0.0f, 0.0f, kBlack, 0.0f, 260.0f, false));
+    g.fillAll();
+    g.setColour(kBlack);
+    g.fillRect(0, 260, getWidth(), getHeight() - 260);
+
+    // cabecalho
     g.setColour(kNeon);
-    g.setFont(fontOf(28.0f, juce::Font::bold));
-    g.drawText("EPINOX MIDI", 24, 14, 300, 36, juce::Justification::centredLeft);
+    g.setFont(fontOf(40.0f, juce::Font::bold));
+    g.drawText("EPINOX MIDI", 24, 10, 420, 46, juce::Justification::centredLeft);
     g.setColour(kDim);
     g.setFont(fontOf(12.0f));
-    g.drawText(juce::String("BASS + SUB + LEAD + ARP + CHORDS + PADS   |   v") + JucePlugin_VersionString, 24, 48, 400, 18, juce::Justification::centredLeft);
-    g.setColour(kNeon.withAlpha(0.35f));
-    g.drawHorizontalLine(74, 24.0f, static_cast<float>(getWidth() - 24));
+    g.drawText(juce::String("EPINOX MUSIC   |   v") + JucePlugin_VersionString, 26, 56, 420, 16, juce::Justification::centredLeft);
+    g.setColour(kNeon.withAlpha(0.8f));
+    g.setFont(fontOf(13.0f, juce::Font::bold));
+    g.drawText("COMPOSE  .  CREATE  .  INSPIRE", getWidth() - 344, 24, 320, 20, juce::Justification::centredRight);
 
-    // legenda do piano roll (acima da area do piano roll, ver resized())
-    g.setFont(fontOf(11.0f, juce::Font::bold));
-    const auto legendY = roll_.getY() - 16;
-    int x = getWidth() - 24;
-    const std::pair<const char*, juce::Colour> legend[] = {{"PADS", kPads}, {"CHORDS", kChords}, {"ARP", kArp},
-                                                           {"LEAD", kLead}, {"SUB", kSub}, {"BASS", kNeon}};
-    for (const auto& [label, colour] : legend) {
-        g.setColour(colour);
-        g.drawText(label, x - 50, legendY, 50, 14, juce::Justification::centredRight);
-        x -= 56;
+    auto panel = [&g](juce::Rectangle<int> r) {
+        g.setColour(kPanel.withAlpha(0.92f));
+        g.fillRoundedRectangle(r.toFloat(), 10.0f);
+        g.setColour(kNeon.withAlpha(0.35f));
+        g.drawRoundedRectangle(r.toFloat().reduced(0.5f), 10.0f, 1.0f);
+    };
+    panel(topArea_);
+    panel(sideArea_);
+    panel(stripArea_);
+    panel(layersArea_);
+
+    // painel de camadas
+    g.setColour(kNeon);
+    g.setFont(fontOf(14.0f, juce::Font::bold));
+    g.drawText("LAYERS", layersArea_.getX() + 14, layersArea_.getY() + 8, 200, 22, juce::Justification::centredLeft);
+    const juce::Colour cols[6] = {kNeon, kSub, kLead, kArp, kChords, kPads};
+    for (std::size_t i = 0; i < 6; ++i) {
+        const auto row = layerRows_[i];
+        g.setColour(cols[i]);
+        g.fillEllipse(static_cast<float>(row.getX() + 6), static_cast<float>(row.getCentreY() - 5), 10.0f, 10.0f);
+        g.setColour(cols[i].withAlpha(0.25f));
+        g.drawHorizontalLine(row.getBottom(), static_cast<float>(row.getX()), static_cast<float>(row.getRight()));
     }
 }
 
 void EpinoxEditor::resized() {
-    auto r = getLocalBounds().reduced(24);
-    r.removeFromTop(58);  // cabecalho
+    auto r = getLocalBounds().reduced(16);
+    r.removeFromTop(78);  // cabecalho
 
-    auto row1 = r.removeFromTop(48);
-    const int w = row1.getWidth() / 3;
-    auto place = [](juce::Label& l, juce::Component& c, juce::Rectangle<int> a) {
-        a.reduce(4, 0);
-        l.setBounds(a.removeFromTop(16));
-        c.setBounds(a.removeFromTop(26));
-    };
-    place(keyL_, keyBox_, row1.removeFromLeft(w));
-    place(scaleL_, scaleBox_, row1.removeFromLeft(w));
-    place(barsL_, barsBox_, row1);
+    // barra superior: vertente (com setas), tonalidade, escala, GENERATE, duracao, intensidade
+    topArea_ = r.removeFromTop(68);
+    {
+        auto t = topArea_.reduced(10, 8);
+        auto cell = [&t](int w) { auto c = t.removeFromLeft(w); t.removeFromLeft(8); return c; };
+        auto place = [](juce::Label& l, juce::Component& c, juce::Rectangle<int> a) {
+            l.setBounds(a.removeFromTop(16));
+            c.setBounds(a.removeFromTop(30));
+        };
+        auto g = cell(270);
+        genreL_.setBounds(g.removeFromTop(16));
+        auto gr = g.removeFromTop(30);
+        genrePrev_.setBounds(gr.removeFromLeft(30));
+        genreNext_.setBounds(gr.removeFromRight(30));
+        genreBox_.setBounds(gr.reduced(4, 0));
+        place(keyL_, keyBox_, cell(86));
+        place(scaleL_, scaleBox_, cell(150));
+        generateBtn_.setBounds(cell(150).withTrimmedTop(4).withTrimmedBottom(2));
+        place(barsL_, barsBox_, cell(110));
+        densityL_.setBounds(t.removeFromTop(16));
+        density_.setBounds(t.removeFromTop(30));
+    }
+    r.removeFromTop(8);
 
-    r.removeFromTop(4);
-    auto row2 = r.removeFromTop(48);  // vertente, direcao do arp, liga/desliga Lead e Arp
-    const int w4 = row2.getWidth() / 4;
-    place(genreL_, genreBox_, row2.removeFromLeft(w4));
-    place(arpDirL_, arpDirBox_, row2.removeFromLeft(w4));
+    // rodape: botoes e status
+    auto bottom = r.removeFromBottom(44);
+    r.removeFromBottom(8);
     {
-        auto a = row2.removeFromLeft(w4).reduced(4, 0);
-        a.removeFromTop(16);
-        leadBtn_.setBounds(a.removeFromTop(26));
-        auto b = row2.reduced(4, 0);
-        b.removeFromTop(16);
-        arpBtn_.setBounds(b.removeFromTop(26));
-    }
-    {
-        auto rowMood = r.removeFromTop(48);  // clima da faixa
-        place(moodL_, moodBox_, rowMood.removeFromLeft(rowMood.getWidth() / 3));
-    }
-    {
-        auto row3 = r.removeFromTop(30);  // sequenced lead, chords, pads
-        const int w3 = row3.getWidth() / 3;
-        leadSeqBtn_.setBounds(row3.removeFromLeft(w3).reduced(4, 2));
-        chordsBtn_.setBounds(row3.removeFromLeft(w3).reduced(4, 2));
-        padsBtn_.setBounds(row3.reduced(4, 2));
-    }
-    {
-        auto row4 = r.removeFromTop(30);  // bass follows chords, arrangement
-        const int w2 = row4.getWidth() / 2;
-        bassFollowBtn_.setBounds(row4.removeFromLeft(w2).reduced(4, 2));
-        arrangeBtn_.setBounds(row4.reduced(4, 2));
+        auto b = bottom;
+        drag_.setBounds(b.removeFromRight(220).reduced(0, 4));
+        b.removeFromRight(8);
+        exportBtn_.setBounds(b.removeFromRight(150).reduced(0, 4));
+        b.removeFromRight(8);
+        randomizeBtn_.setBounds(b.removeFromRight(150).reduced(0, 4));
+        status_.setBounds(b);
     }
 
-    r.removeFromTop(2);
-    auto slider = [&r](juce::Label& l, juce::Slider& s) {
-        auto a = r.removeFromTop(30);
-        l.setBounds(a.removeFromLeft(90));
-        s.setBounds(a);
-    };
-    slider(densityL_, density_);
-    slider(variationL_, variation_);
-    slider(swingL_, swing_);
-    slider(breathL_, breath_);
-    slider(tensionL_, tension_);
-    slider(complexityL_, complexity_);
-    slider(grooveL_, groove_);
-    slider(humanizeL_, humanize_);
-    slider(octaveL_, octave_);
-    slider(seedL_, seed_);
-    slider(arpOctsL_, arpOcts_);
+    // menu lateral
+    sideArea_ = r.removeFromLeft(150);
+    r.removeFromLeft(8);
+    {
+        auto s = sideArea_.reduced(10, 12);
+        for (auto& b : pageBtns_) {
+            b.setBounds(s.removeFromTop(40));
+            s.removeFromTop(8);
+        }
+    }
 
-    r.removeFromTop(10);
-    auto buttons = r.removeFromBottom(34);
-    status_.setBounds(r.removeFromBottom(20));
-    r.removeFromBottom(6);
-    roll_.setBounds(r.withTrimmedTop(18));
+    // camadas (direita)
+    layersArea_ = r.removeFromRight(240);
+    r.removeFromRight(8);
+    {
+        auto l = layersArea_.reduced(12, 10);
+        l.removeFromTop(26);
+        juce::ToggleButton* btns[6] = {&bassBtn_, &subBtn_, &leadBtn_, &arpBtn_, &chordsBtn_, &padsBtn_};
+        for (std::size_t i = 0; i < 6; ++i) {
+            layerRows_[i] = l.removeFromTop(40);
+            btns[i]->setBounds(layerRows_[i].withTrimmedLeft(26));
+        }
+        l.removeFromTop(10);
+        infoL_.setBounds(l);
+    }
 
-    const int bw = buttons.getWidth() / 4;
-    newSeedBtn_.setBounds(buttons.removeFromLeft(bw).reduced(4, 0));
-    randomizeBtn_.setBounds(buttons.removeFromLeft(bw).reduced(4, 0));
-    saveBtn_.setBounds(buttons.removeFromLeft(bw).reduced(4, 0));
-    drag_.setBounds(buttons.reduced(4, 0));
+    // centro: abas de secao, piano roll, faixa de controles
+    auto tabs = r.removeFromTop(30);
+    r.removeFromTop(6);
+    if (!sectionBtns_.empty()) {
+        const int tw = std::min(120, tabs.getWidth() / static_cast<int>(sectionBtns_.size()));
+        for (auto& b : sectionBtns_) b->setBounds(tabs.removeFromLeft(tw).reduced(2, 0));
+    }
+    stripArea_ = r.removeFromBottom(150);
+    r.removeFromBottom(8);
+    roll_.setBounds(r);
+
+    {
+        auto s = stripArea_.reduced(14, 10);
+        const auto& items = pages_[static_cast<std::size_t>(page_)];
+        const int colW = s.getWidth() / 2;
+        int idx = 0;
+        for (const auto& it : items) {
+            auto col = (idx % 2 == 0) ? s.withWidth(colW).reduced(6, 0) : s.withTrimmedLeft(colW).reduced(6, 0);
+            col = col.withHeight(30).translated(0, (idx / 2) * 34);
+            if (it.label) {
+                it.label->setBounds(col.removeFromLeft(100));
+                it.comp->setBounds(it.comp == static_cast<juce::Component*>(&moodBox_) || it.comp == static_cast<juce::Component*>(&arpDirBox_)
+                                       ? col.withWidth(std::min(col.getWidth(), 180))
+                                       : col);
+            } else {
+                it.comp->setBounds(it.comp == static_cast<juce::Component*>(&arrangeNote_) ? s.withTrimmedTop(40) : col);
+            }
+            ++idx;
+        }
+    }
 }

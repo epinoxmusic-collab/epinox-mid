@@ -14,7 +14,8 @@
 namespace epinox::gen {
 
 inline midi::Composition generateComposition(const GenParams& params, double bpm, bool withLead = true,
-                                             bool withArp = true, bool withChords = true, bool withPads = true) {
+                                             bool withArp = true, bool withChords = true, bool withPads = true,
+                                             bool withBass = true, bool withSub = true) {
     const GenParams p = effectiveParams(params);  // Mood e Complexity
     midi::Composition c;
     c.bpm = bpm;
@@ -22,8 +23,8 @@ inline midi::Composition generateComposition(const GenParams& params, double bpm
     const auto prog = harmony::progression(p);
     auto bass = generateBass(p, prog);
     auto sub = generateSubBass(p, bass, prog);
-    c.tracks.push_back(std::move(bass));
-    c.tracks.push_back(std::move(sub));
+    if (withBass) c.tracks.push_back(std::move(bass));
+    if (withSub) c.tracks.push_back(std::move(sub));
     if (withLead) c.tracks.push_back(generateLead(p, prog));
     if (withArp) c.tracks.push_back(generateArp(p, prog));
     if (withChords) c.tracks.push_back(generateChords(p, prog));

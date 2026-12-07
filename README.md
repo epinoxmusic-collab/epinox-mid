@@ -5,7 +5,7 @@ Plugin VST3 (JUCE, C++20) para Ableton Live 12, com um core de teoria musical in
 
 **EPINOX MUSIC TECHNOLOGY** — Technology with purpose. Music without limits.
 
-## Estado (v0.7.1)
+## Estado (v0.8.0)
 | Fase | Módulo | Estado |
 |---|---|---|
 | 1 | MIDI Core (notas, pistas, export SMF) | feito, testado |
@@ -52,4 +52,4 @@ Instrumento VST3 (o Ableton não abre VST3 declarado como "MIDI effect"). Coloqu
 escolha "MIDI From" = EPINOX MIDI (canal 1 = Bass, 2 = Sub, 3 = Lead, 4 = Arp, 5 = Chords, 6 = Pads). Ou arraste o botão "DRAG MIDI" para uma faixa.
 
 ## Interface
-O alvo visual está em `docs/ui-mockup.png`. A v0.7 implementa o painel Bass/Sub/Lead/Arp/Chords/Pads com vertentes, randomize e piano roll; o restante do mockup entra junto com o restante da fase 6 (Smart Variation, Pattern Evolution).
+O alvo visual está em `docs/ui-mockup.png`. A v0.8 reorganiza a interface no layout do mockup (barra superior, menu lateral, abas de seção, painel de camadas) e implementa o painel Bass/Sub/Lead/Arp/Chords/Pads com vertentes, randomize e piano roll; o restante do mockup entra junto com o restante da fase 6 (Smart Variation, Pattern Evolution).
