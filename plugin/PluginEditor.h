@@ -72,10 +72,11 @@ private:
 
     // controles das paginas
     juce::ComboBox moodBox_, arpDirBox_;
-    juce::Slider variation_, complexity_, seed_, tension_, octave_, swing_, groove_, humanize_, breath_, arpOcts_;
-    juce::Label moodL_, variationL_, complexityL_, seedL_, tensionL_, octaveL_, swingL_, grooveL_, humanizeL_,
+    juce::Slider evolve_, variation_, complexity_, seed_, tension_, octave_, swing_, groove_, humanize_, breath_, arpOcts_;
+    juce::Label moodL_, evolveL_, variationL_, complexityL_, seedL_, tensionL_, octaveL_, swingL_, grooveL_, humanizeL_,
         breathL_, arpDirL_, arpOctsL_, arrangeNote_, status_, infoL_;
-    juce::ToggleButton leadSeqBtn_{"SEQUENCED LEAD"}, bassFollowBtn_{"BASS FOLLOWS CHORDS"}, arrangeBtn_{"ARRANGEMENT"};
+    juce::ToggleButton leadSeqBtn_{"SEQUENCED LEAD"}, bassFollowBtn_{"BASS FOLLOWS CHORDS"}, arrangeBtn_{"ARRANGEMENT"},
+        lockBtn_{"LOCK HARMONY"};
 
     // camadas (liga/desliga por pista)
     juce::ToggleButton bassBtn_{"Bass"}, subBtn_{"Sub Bass"}, leadBtn_{"Lead"}, arpBtn_{"Arp"},
@@ -87,7 +88,7 @@ private:
     bool sectionArrange_ = false;
     int sectionSelected_ = 0;
 
-    juce::TextButton randomizeBtn_{"RANDOMIZE"}, exportBtn_{"EXPORT MIDI"};
+    juce::TextButton randomizeBtn_{"RANDOMIZE"}, variationBtn_{"VARIATION"}, exportBtn_{"EXPORT MIDI"};
     DragHandle drag_;
     PianoRollView roll_;
 
@@ -99,9 +100,9 @@ private:
     using SA = juce::AudioProcessorValueTreeState::SliderAttachment;
     using BA = juce::AudioProcessorValueTreeState::ButtonAttachment;
     std::unique_ptr<CA> keyA_, scaleA_, barsA_, arpDirA_, moodA_;
-    std::unique_ptr<SA> densityA_, variationA_, complexityA_, seedA_, tensionA_, octaveA_, swingA_, grooveA_,
+    std::unique_ptr<SA> evolveA_, densityA_, variationA_, complexityA_, seedA_, tensionA_, octaveA_, swingA_, grooveA_,
         humanizeA_, breathA_, arpOctsA_;
-    std::unique_ptr<BA> leadSeqA_, bassFollowA_, arrangeA_, bassA_, subA_, leadA_, arpA_, chordsA_, padsA_;
+    std::unique_ptr<BA> lockA_, leadSeqA_, bassFollowA_, arrangeA_, bassA_, subA_, leadA_, arpA_, chordsA_, padsA_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(EpinoxEditor)
 };

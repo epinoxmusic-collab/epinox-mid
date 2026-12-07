@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 — 2026-12-07
+Fase 6 concluída: Smart Variation e Pattern Evolution.
+- **Smart Variation** (`smartVariation`, botão `VARIATION`, `--variant N`): trava a progressão na seed atual (`lockHarmony` + `harmonySeed`) e sorteia uma seed nova, então os acordes ficam iguais e baixo, lead, arp e ritmo dos acordes mudam. Vale também para o `GENERATE` enquanto `LOCK HARMONY` estiver ligado. Mesma entrada, mesma saída.
+- **Pattern Evolution** (`Evolution.h`, slider `EVOLUTION`, `--evolve`): dinâmica crescente dentro de cada frase de 4 compassos (velocity +0, +6, +12, +18 com 1,0) e, no último compasso da frase, a última batida do Lead e do Arp pode subir uma oitava. Só mexe em velocity e oitava (mesma classe de altura): nenhuma nota é criada ou removida e o ritmo não muda. Com 0 a saída é idêntica à anterior (padrão 0).
+- Observação: a progressão também depende de `variation`; a travada vale para a mesma `variation`.
+- Testes: ~673 mil verificações. Cinco mutações de propósito (harmonia ignorando a trava, variação sem mudar a seed, dinâmica sem efeito, virada fora do fim da frase, virada de 7 semitons) foram detectadas (974, 10, 72, 494 e 62 falhas). Suíte também limpa em ASan/UBSan.
+- Plugin: slider `EVOLUTION` (página COMPOSER), `LOCK HARMONY` (página HARMONY) e botão `VARIATION` no rodapé.
+- Não testado no Ableton: o plugin compila (arquivos do plugin checados localmente; build completo no CI).
+
 ## 0.8.0 — 2026-12-07
 Interface redesenhada na direção de `docs/ui-mockup.png`.
 - Janela 1100×740. Cabeçalho neon (EPINOX MIDI / EPINOX MUSIC / COMPOSE · CREATE · INSPIRE).

@@ -140,6 +140,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     setupLabel(densityL_, "INTENSITY");
     setupLabel(moodL_, "MOOD");
     setupLabel(variationL_, "VARIATION");
+    setupLabel(evolveL_, "EVOLUTION");
     setupLabel(complexityL_, "COMPLEXITY");
     setupLabel(seedL_, "SEED");
     setupLabel(tensionL_, "TENSION");
@@ -163,7 +164,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     }
     for (auto* c : {&keyBox_, &scaleBox_, &barsBox_, &moodBox_, &arpDirBox_}) addAndMakeVisible(c);
 
-    for (auto* s : {&density_, &variation_, &complexity_, &seed_, &tension_, &octave_, &swing_, &groove_, &humanize_,
+    for (auto* s : {&density_, &evolve_, &variation_, &complexity_, &seed_, &tension_, &octave_, &swing_, &groove_, &humanize_,
                     &breath_, &arpOcts_}) {
         s->setSliderStyle(juce::Slider::LinearHorizontal);
         s->setTextBoxStyle(juce::Slider::TextBoxRight, false, 52, 20);
@@ -212,7 +213,8 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     styleToggle(arpBtn_, kArp);
     styleToggle(chordsBtn_, kChords);
     styleToggle(padsBtn_, kPads);
-    for (auto* b : {&leadSeqBtn_, &bassFollowBtn_, &arrangeBtn_}) styleToggle(*b, kNeon);
+    for (auto* b : {&leadSeqBtn_, &bassFollowBtn_, &arrangeBtn_, &lockBtn_}) styleToggle(*b, kNeon);
+    lockBtn_.setTooltip("Trava a progressao: GENERATE e VARIATION mudam os padroes mas mantem os acordes");
     leadSeqBtn_.setTooltip("Lead toca todos os passos, sem pausas");
     bassFollowBtn_.setTooltip("Baixo e sub tocam a fundamental do acorde de cada compasso");
     arrangeBtn_.setTooltip("Arranjo por secoes: Intro, Build, Drop, Break, Outro (use 16+ compassos)");
@@ -234,8 +236,8 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
         addAndMakeVisible(b);
     }
     pages_ = {
-        {{&moodL_, &moodBox_}, {&complexityL_, &complexity_}, {&variationL_, &variation_}, {&seedL_, &seed_}},
-        {{&tensionL_, &tension_}, {&octaveL_, &octave_}, {nullptr, &bassFollowBtn_}, {nullptr, &leadSeqBtn_}},
+        {{&moodL_, &moodBox_}, {&complexityL_, &complexity_}, {&variationL_, &variation_}, {&seedL_, &seed_}, {&evolveL_, &evolve_}},
+        {{&tensionL_, &tension_}, {&octaveL_, &octave_}, {nullptr, &bassFollowBtn_}, {nullptr, &leadSeqBtn_}, {nullptr, &lockBtn_}},
         {{&swingL_, &swing_}, {&grooveL_, &groove_}, {&humanizeL_, &humanize_}, {&breathL_, &breath_}},
         {{&arpDirL_, &arpDirBox_}, {&arpOctsL_, &arpOcts_}},
         {{nullptr, &arrangeBtn_}, {nullptr, &arrangeNote_}},
@@ -255,6 +257,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     a(arpOctsA_, "arpOcts", arpOcts_);
     a(leadSeqA_, "leadSeq", leadSeqBtn_);    a(bassFollowA_, "bassFollow", bassFollowBtn_);
     a(arrangeA_, "arrange", arrangeBtn_);
+    a(evolveA_, "evolve", evolve_);          a(lockA_, "lockHarmony", lockBtn_);
     a(bassA_, "bassOn", bassBtn_);           a(subA_, "subOn", subBtn_);
     a(leadA_, "leadOn", leadBtn_);           a(arpA_, "arpOn", arpBtn_);
     a(chordsA_, "chordsOn", chordsBtn_);     a(padsA_, "padsOn", padsBtn_);
@@ -262,6 +265,11 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     generateBtn_.setColour(juce::TextButton::buttonColourId, kNeon.withAlpha(0.18f));
     generateBtn_.setColour(juce::TextButton::textColourOffId, kNeon);
     generateBtn_.onClick = [this] { proc_.randomizeSeed(); };
+    variationBtn_.setTooltip("Variacao inteligente: mantem os acordes e gera padroes novos");
+    variationBtn_.onClick = [this] {
+        proc_.smartVariation();
+        status_.setText("Variation: mesmos acordes, padroes novos (progressao travada)", juce::dontSendNotification);
+    };
     randomizeBtn_.onClick = [this] {
         proc_.randomizeAll();
         status_.setText("Randomize: tonalidade, escala e controles sorteados dentro da vertente", juce::dontSendNotification);
@@ -276,6 +284,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     };
     addAndMakeVisible(generateBtn_);
     addAndMakeVisible(randomizeBtn_);
+    addAndMakeVisible(variationBtn_);
     addAndMakeVisible(exportBtn_);
     addAndMakeVisible(drag_);
     addAndMakeVisible(roll_);
@@ -438,7 +447,9 @@ void EpinoxEditor::resized() {
         b.removeFromRight(8);
         exportBtn_.setBounds(b.removeFromRight(150).reduced(0, 4));
         b.removeFromRight(8);
-        randomizeBtn_.setBounds(b.removeFromRight(150).reduced(0, 4));
+        randomizeBtn_.setBounds(b.removeFromRight(140).reduced(0, 4));
+        b.removeFromRight(8);
+        variationBtn_.setBounds(b.removeFromRight(140).reduced(0, 4));
         status_.setBounds(b);
     }
 

@@ -42,6 +42,7 @@ public:
 
     // --- Geracao (thread de mensagens)
     void regenerate();
+    void smartVariation();                 // VARIATION: mesmos acordes, padroes novos
     void randomizeSeed();                  // so a seed (NEW SEED)
     void randomizeAll();                   // tonalidade, escala, densidade etc. dentro da vertente (RANDOMIZE)
     void selectGenre(int genreIndex);      // escolhe a vertente e aplica os valores centrais dela aos controles

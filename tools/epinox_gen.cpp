@@ -1,7 +1,7 @@
 // epinox_gen: gera Bass, Sub Bass, Lead, Arp, Chords e Pads e grava um .mid. Util para testar o core sem DAW.
 // Opcoes extras: --arp-dir up|down|updown|random  --arp-octaves 1..3  --lead 0|1  --arp 0|1  --chords 0|1  --pads 0|1  --tension 0..1
 // Vertentes: --genre "Techno|Melodic Techno|Progressive House|House|Deep House|Tribal|Afro House|Minimal|Trance"
-//   --breath 0..1 (pausas; 0 = nenhuma)  --lead-seq 0|1 (lead sequenciado)  --mood dark|neutral|bright  --complexity 0..1  --groove 0..1  --humanize 0..1  --follow 0|1 (baixo segue os acordes)  --arrange 0|1 (secoes)  --random 1 (sorteia tudo dentro da vertente)
+//   --breath 0..1 (pausas; 0 = nenhuma)  --lead-seq 0|1 (lead sequenciado)  --evolve 0..1  --variant N (variacao inteligente: mesmos acordes, padroes novos)  --mood dark|neutral|bright  --complexity 0..1  --groove 0..1  --humanize 0..1  --follow 0|1 (baixo segue os acordes)  --arrange 0|1 (secoes)  --random 1 (sorteia tudo dentro da vertente)
 // Exemplo: epinox_gen --key F --scale "Minor" --bpm 132 --bars 8 --density 0.6 --seed 7 --out bass.mid
 #include <cstdio>
 #include <cstdlib>
@@ -30,7 +30,7 @@ int main(int argc, char** argv) {
         gen::GenParams p;
         std::string key = "C", scale = "Minor", out = "epinox.mid";
         double bpm = 128.0;
-        bool followGiven = false, withLead = true, withArp = true, withChords = true, withPads = true, randomize = false, leadSeqGiven = false;
+        int variantIndex = 0; bool followGiven = false, withLead = true, withArp = true, withChords = true, withPads = true, randomize = false, leadSeqGiven = false;
         std::string genreName;
         for (int i = 1; i + 1 < argc; i += 2) {
             const std::string k = argv[i], v = argv[i + 1];
@@ -59,6 +59,8 @@ int main(int argc, char** argv) {
                 else throw std::invalid_argument("--mood: dark|neutral|bright");
             }
             else if (k == "--complexity") p.complexity = std::atof(v.c_str());
+            else if (k == "--evolve") p.evolve = std::atof(v.c_str());
+            else if (k == "--variant") variantIndex = std::atoi(v.c_str());
             else if (k == "--groove") p.groove = std::atof(v.c_str());
             else if (k == "--humanize") p.humanize = std::atof(v.c_str());
             else if (k == "--breath") p.breath = std::atof(v.c_str());
@@ -95,6 +97,7 @@ int main(int argc, char** argv) {
             std::printf("random: %s %s, density %.2f, variation %.2f, swing %.2f, seed %llu\n", genreName.empty() ? "Techno" : genreName.c_str(),
                         p.scale.def().name.c_str(), p.density, p.variation, p.swing, static_cast<unsigned long long>(p.seed));
         }
+        if (variantIndex > 0) p = gen::smartVariation(p, variantIndex);
         const auto comp = gen::generateComposition(p, bpm, withLead, withArp, withChords, withPads);
         midi::writeSmfFile(comp, out);
         std::printf("%s: %d compassos a %.1f BPM\n", out.c_str(), p.bars, bpm);

@@ -46,6 +46,18 @@ inline GenParams randomizeParams(GenParams base, Genre genre, Rng& rng) {
     return base;
 }
 
+// SMART VARIATION: devolve uma variacao com os mesmos acordes (progressao travada na seed atual) e padroes novos
+// (baixo, lead, arp, ritmo dos acordes). `index` >= 1 escolhe a variacao; a mesma entrada da a mesma saida.
+inline GenParams smartVariation(GenParams base, int index) {
+    if (!base.lockHarmony) {
+        base.harmonySeed = base.seed;
+        base.lockHarmony = true;
+    }
+    Rng rng(base.harmonySeed * 7919ULL + static_cast<std::uint64_t>(std::max(1, index)) * 104729ULL);
+    base.seed = static_cast<std::uint64_t>(rng.range(0, 9999));
+    return base;
+}
+
 // Preset da vertente: valores centrais do perfil. Mantem a tonalidade atual e a seed.
 inline GenParams genreDefaults(GenParams base, Genre genre) {
     const auto& pr = genreProfile(genre);

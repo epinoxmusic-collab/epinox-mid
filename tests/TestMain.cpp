@@ -1064,6 +1064,96 @@ static void testMoodComplexity() {
     }
 }
 
+// ---------- Fase 6: Smart Variation e Pattern Evolution ----------
+static void testVariationEvolution() {
+    using namespace epinox;
+    // Smart Variation: mesmos acordes, padroes novos
+    int differentLead = 0, differentProg = 0;
+    for (std::uint64_t seed = 1; seed <= 30; ++seed) {
+        gen::GenParams p; p.bars = 8; p.seed = seed; p.genre = gen::Genre::MelodicTechno; p.bassFollowsHarmony = true;
+        const auto prog0 = harmony::progression(p);
+        const auto v1 = gen::smartVariation(p, 1);
+        const auto v2 = gen::smartVariation(p, 2);
+        CHECK(v1.lockHarmony && v1.harmonySeed == p.seed);
+        CHECK(harmony::progression(v1) == prog0);  // acordes preservados
+        CHECK(harmony::progression(v2) == prog0);
+        CHECK(v1.scale.root() == p.scale.root() && v1.scale.id() == p.scale.id() && v1.genre == p.genre);
+        CHECK(v1.density == p.density && v1.bars == p.bars);
+        CHECK(midi::toSmf(gen::generateComposition(gen::smartVariation(p, 1), 124)) ==
+              midi::toSmf(gen::generateComposition(v1, 124)));  // determinismo
+        // variacao de uma variacao continua com a mesma harmonia
+        CHECK(harmony::progression(gen::smartVariation(v1, 3)) == prog0);
+        const auto c0 = gen::generateComposition(p, 124);
+        const auto c1 = gen::generateComposition(v1, 124);
+        if (midi::toSmf(c0) != midi::toSmf(c1)) ++differentLead;
+        // fundamentais do baixo por compasso iguais (variation 0 => so a fundamental)
+        auto q = p; q.variation = 0.0;
+        const auto progQ = harmony::progression(q);  // a progressao tambem depende de variation
+        const auto q1 = gen::smartVariation(q, 1);
+        CHECK(harmony::progression(q1) == progQ);
+        const auto b0 = gen::generateComposition(q, 124), b1 = gen::generateComposition(q1, 124);
+        for (const auto* c : {&b0, &b1})
+            for (const auto& n : c->tracks[0].notes) {
+                const int bar = static_cast<int>(n.start / q.beatsPerBar + 1e-9);
+                const int rootPc = ((q.scale.degreeToPitch(progQ[bar % progQ.size()], q.scale.rootMidi(4)) % 12) + 12) % 12;
+                CHECK(n.pitch % 12 == rootPc);
+            }
+        auto r = p; r.seed = seed + 1000;
+        if (harmony::progression(r) != prog0) ++differentProg;
+    }
+    CHECK(differentLead >= 25);  // a variacao realmente muda a composicao
+    CHECK(differentProg > 0);    // sem travar, outra seed troca a progressao
+
+    // Pattern Evolution
+    for (std::uint64_t seed = 1; seed <= 12; ++seed) {
+        gen::GenParams base; base.bars = 8; base.seed = seed; base.density = 0.7;
+        base.genre = static_cast<gen::Genre>(seed % gen::kGenreCount); base.arrange = (seed % 3 == 0);
+        const auto ref = gen::generateComposition(base, 126);
+        auto z = base; z.evolve = 0.0;
+        CHECK(midi::toSmf(gen::generateComposition(z, 126)) == midi::toSmf(ref));
+        auto p = base; p.evolve = 1.0;
+        const auto c = gen::generateComposition(p, 126);
+        CHECK(midi::toSmf(c) == midi::toSmf(gen::generateComposition(p, 126)));
+        CHECK(c.tracks.size() == ref.tracks.size());
+        for (std::size_t ti = 0; ti < c.tracks.size(); ++ti) {
+            const auto& t = c.tracks[ti]; const auto& r = ref.tracks[ti];
+            CHECK(t.notes.size() == r.notes.size());
+            double vFirst = 0, vLast = 0; int nFirst = 0, nLast = 0;
+            for (std::size_t i = 0; i < t.notes.size(); ++i) {
+                CHECK(t.notes[i].start == r.notes[i].start && t.notes[i].length == r.notes[i].length);  // ritmo intacto
+                const int d = t.notes[i].pitch - r.notes[i].pitch;
+                CHECK(d == 0 || d == 12);                      // so sobe oitava
+                CHECK(t.notes[i].velocity >= 1 && t.notes[i].velocity <= 127);
+                if (d == 12) CHECK(t.name == "Lead" || t.name == "Arp");
+                const int bar = static_cast<int>(t.notes[i].start / p.beatsPerBar + 1e-9);
+                if (bar % 4 == 0) { vFirst += t.notes[i].velocity - r.notes[i].velocity; ++nFirst; }
+                if (bar % 4 == 3) { vLast += t.notes[i].velocity - r.notes[i].velocity; ++nLast; }
+            }
+            if (nFirst) CHECK(vFirst == 0.0);                  // inicio da frase: sem acrescimo
+            if (nLast) CHECK(vLast / nLast >= 10.0);           // fim da frase: crescendo (ate +18, limitado a 127)
+        }
+    }
+    // evolucao com viradas de fato acontece (Lead/Arp) e esta limitada ao ultimo compasso/ultima batida da frase
+    {
+        int lifts = 0;
+        for (std::uint64_t seed = 1; seed <= 20; ++seed) {
+            gen::GenParams p; p.bars = 8; p.seed = seed; p.density = 0.9;
+            auto q = p; q.evolve = 1.0;
+            const auto a = gen::generateComposition(p, 124), b = gen::generateComposition(q, 124);
+            for (std::size_t ti = 2; ti <= 3; ++ti)
+                for (std::size_t i = 0; i < a.tracks[ti].notes.size(); ++i)
+                    if (a.tracks[ti].notes[i].pitch != b.tracks[ti].notes[i].pitch) {
+                        ++lifts;
+                        const double inBar = std::fmod(a.tracks[ti].notes[i].start, p.beatsPerBar);
+                        const int bar = static_cast<int>(a.tracks[ti].notes[i].start / p.beatsPerBar + 1e-9);
+                        CHECK(bar % 4 == 3 && inBar >= p.beatsPerBar - 1.0 - 1e-9);
+                    }
+        }
+        CHECK(lifts > 0);
+    }
+    CHECK(throws([] { gen::GenParams p; p.evolve = 2.0; p.validate(); }));
+}
+
 int main() {
     testRng();
     testPitchClassSet();
@@ -1082,6 +1172,7 @@ int main() {
     testFullComposition();
     testGrooveHumanize();
     testMoodComplexity();
+    testVariationEvolution();
     std::printf("%d verificacoes, %d falhas\n", g_checks, g_fail);
     return g_fail == 0 ? 0 : 1;
 }
