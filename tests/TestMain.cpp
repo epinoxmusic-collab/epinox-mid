@@ -13,6 +13,7 @@
 #include "epinox/Generators.h"
 #include "epinox/Harmony.h"
 #include "epinox/Midi.h"
+#include "epinox/Playback.h"
 #include "epinox/MidiFile.h"
 #include "epinox/Motif.h"
 #include "epinox/PitchClassSet.h"
@@ -1154,6 +1155,167 @@ static void testVariationEvolution() {
     CHECK(throws([] { gen::GenParams p; p.evolve = 2.0; p.validate(); }));
 }
 
+// ---------- Fase 7: teste de estresse (combinacoes aleatorias de todos os parametros) ----------
+static void testFuzz() {
+    using namespace epinox;
+    Rng rng(20261207);
+    auto u = [&] { return rng.uniform(); };
+    for (int it = 0; it < 2500; ++it) {
+        gen::GenParams p;
+        p.genre = static_cast<gen::Genre>(rng.range(0, gen::kGenreCount - 1));
+        p.scale = theory::Scale(rng.range(0, 11), rng.range(0, theory::ScaleId::MinorPentatonic));
+        p.bars = rng.range(1, 64);
+        p.beatsPerBar = rng.chance(0.7) ? 4 : rng.range(1, 16);
+        p.density = u(); p.variation = u(); p.swing = u(); p.tension = u(); p.breath = u();
+        p.complexity = u(); p.groove = u(); p.humanize = u(); p.evolve = u();
+        p.mood = static_cast<gen::Mood>(rng.range(0, 2));
+        p.bassFollowsHarmony = rng.chance(0.5); p.arrange = rng.chance(0.5); p.leadSequenced = rng.chance(0.5);
+        p.lockHarmony = rng.chance(0.3); p.harmonySeed = static_cast<std::uint64_t>(rng.range(0, 9999));
+        p.octave = rng.range(0, 6); p.leadOctave = rng.range(1, 6); p.arpOctave = rng.range(1, 6);
+        p.arpOctaves = rng.range(1, 3);
+        p.arpDirection = static_cast<gen::ArpDirection>(rng.range(0, 3));
+        p.seed = static_cast<std::uint64_t>(rng.range(0, 9999));
+        const bool wl = rng.chance(0.8), wa = rng.chance(0.8), wc = rng.chance(0.8), wp = rng.chance(0.8),
+                   wb = rng.chance(0.9), ws = rng.chance(0.9);
+
+        midi::Composition c;
+        bool threw = false;
+        try { c = gen::generateComposition(p, 60.0 + 120.0 * u(), wl, wa, wc, wp, wb, ws); } catch (...) { threw = true; }
+        CHECK(!threw);
+        if (threw) continue;
+        const double loop = static_cast<double>(p.bars) * p.beatsPerBar;
+        std::size_t total = 0;
+        for (const auto& t : c.tracks) {
+            total += t.notes.size();
+            for (std::size_t i = 0; i < t.notes.size(); ++i) {
+                const auto& n = t.notes[i];
+                CHECK(n.pitch >= 0 && n.pitch <= 127);
+                CHECK(n.velocity >= 1 && n.velocity <= 127);
+                CHECK(n.length > 0.0 && n.start >= 0.0);
+                CHECK(n.start + n.length <= loop + 1e-6);
+                CHECK(n.channel >= 0 && n.channel <= 5);
+                if (i + 1 < t.notes.size()) CHECK(t.notes[i].start <= t.notes[i + 1].start + 1e-9);  // ordenadas
+                if (i + 1 < t.notes.size() && (t.name == "Bass" || t.name == "Sub Bass" || t.name == "Lead" || t.name == "Arp"))
+                    CHECK(n.start + n.length <= t.notes[i + 1].start + 1e-9);  // monofonia
+            }
+        }
+        // pistas ativas nao vazias quando nao ha arranjo (Pads e Chords sempre tocam, Bass sempre tem notas)
+        if (!p.arrange) {
+            for (const auto& t : c.tracks) CHECK(!t.notes.empty());
+        }
+        if (it % 25 == 0) {  // exporta SMF e confere contagem de eventos
+            const auto info = parseSmf(midi::toSmf(c));
+            CHECK(info.ok);
+            CHECK(static_cast<std::size_t>(info.noteOns) == total && static_cast<std::size_t>(info.noteOffs) == total);
+            CHECK(info.tracks == static_cast<int>(c.tracks.size()) + 1);
+        }
+        // determinismo
+        if (it % 50 == 0) {
+            const auto c2 = gen::generateComposition(p, c.bpm, wl, wa, wc, wp, wb, ws);
+            CHECK(midi::toSmf(c) == midi::toSmf(c2));
+        }
+    }
+}
+
+// ---------- Fase 7: agendamento da reproducao (loop, blocos, notas presas) ----------
+struct EmittedEvent {
+    double beat; bool on; int ch, pitch;
+    bool operator==(const EmittedEvent& o) const { return std::fabs(beat - o.beat) < 1e-9 && on == o.on && ch == o.ch && pitch == o.pitch; }
+};
+
+static std::vector<EmittedEvent> playThrough(const midi::Composition& c, double loop, double endBeat, Rng& rng, double maxBlock,
+                                             playback::Sounding* finalState = nullptr) {
+    std::vector<EmittedEvent> out;
+    playback::Sounding sounding{};
+    std::vector<playback::Event> ev;
+    double p0 = 0.0;
+    while (p0 < endBeat) {
+        const double len = std::min(endBeat - p0, std::max(0.001, rng.uniform() * maxBlock));
+        playback::collect(c, loop, p0, p0 + len, ev);
+        playback::resolve(ev, sounding, [&](const playback::Event& e) { out.push_back({e.beat, e.isOn, e.channel, e.pitch}); });
+        p0 += len;
+    }
+    if (finalState) *finalState = sounding;
+    return out;
+}
+
+static void testPlayback() {
+    using namespace epinox;
+    Rng rng(777);
+    for (int it = 0; it < 60; ++it) {
+        gen::GenParams p;
+        p.genre = static_cast<gen::Genre>(rng.range(0, gen::kGenreCount - 1));
+        p.bars = rng.chance(0.5) ? 4 : rng.range(1, 8);
+        p.seed = static_cast<std::uint64_t>(rng.range(0, 9999));
+        p.density = rng.uniform(); p.humanize = rng.chance(0.5) ? 1.0 : 0.0; p.groove = rng.chance(0.5) ? 1.0 : 0.0;
+        p.arrange = rng.chance(0.3);
+        const auto c = gen::generateComposition(p, 124);
+        const double loop = static_cast<double>(p.bars) * p.beatsPerBar;
+        const double end = loop * 3 + 1e-6;  // tres voltas, parando logo apos a emenda do loop
+        Rng r1(1), r2(2), r3(3);
+        playback::Sounding fin{};
+        const auto whole = playThrough(c, loop, end, r1, 1e9, &fin);  // um bloco gigante (render)
+        const auto small = playThrough(c, loop, end, r2, 0.02);     // blocos minusculos
+        const auto mid = playThrough(c, loop, end, r3, 1.7);        // blocos tipicos
+        CHECK(whole == small);                                      // independe do tamanho do bloco
+        CHECK(whole == mid);
+        // por (canal, altura): on e off se alternam, sempre comecando por on
+        std::map<std::pair<int, int>, bool> state;
+        for (const auto& e : whole) {
+            auto& st = state[{e.ch, e.pitch}];
+            CHECK(st != e.on);
+            st = e.on;
+        }
+        // no fim so soam as notas que acabaram de comecar na emenda (start ~ 0); nada preso das voltas anteriores
+        playback::Sounding expected{};
+        for (const auto& t : c.tracks) for (const auto& n : t.notes) if (n.start <= 1e-6) expected[n.channel][n.pitch] = true;
+        for (int ch = 0; ch < 16; ++ch) for (int pc = 0; pc < 128; ++pc) CHECK(fin[ch][pc] == expected[ch][pc]);
+        std::size_t ons = 0, offs = 0;
+        for (const auto& e : whole) (e.on ? ons : offs)++;
+        CHECK(ons >= offs && ons > 0);
+        // cada nota toca uma vez por volta
+        std::size_t perLoop = 0;
+        for (const auto& t : c.tracks) perLoop += t.notes.size();
+        CHECK(ons >= perLoop * 3);  // pelo menos 3 voltas completas (a quarta so comeca)
+    }
+    // a emenda do loop: ultima nota termina no fim e tem a mesma altura da primeira => off e on no mesmo instante, on vence
+    {
+        midi::Composition c; c.bpm = 120; c.beatsPerBar = 4;
+        midi::Track t; t.name = "Bass";
+        t.notes.push_back({36, 0.0, 1.0, 100, 0});
+        t.notes.push_back({40, 1.0, 1.0, 100, 0});
+        t.notes.push_back({36, 3.0, 1.0, 100, 0});  // termina em 4.0 = fim do loop
+        c.tracks.push_back(t);
+        Rng r(5);
+        const auto ev = playThrough(c, 4.0, 8.0 + 1e-6, r, 0.3);
+        // no beat 4.0: off do 36 e depois on do 36
+        int idxOff = -1, idxOn = -1;
+        for (std::size_t i = 0; i < ev.size(); ++i)
+            if (std::fabs(ev[i].beat - 4.0) < 1e-9 && ev[i].pitch == 36) (ev[i].on ? idxOn : idxOff) = static_cast<int>(i);
+        CHECK(idxOff >= 0 && idxOn >= 0 && idxOff < idxOn);
+    }
+    // nota curtissima cujo on e off caem no mesmo bloco: nao fica presa
+    {
+        midi::Composition c; c.bpm = 120; c.beatsPerBar = 4;
+        midi::Track t; t.name = "Lead";
+        t.notes.push_back({60, 1.0, 0.001, 100, 2});
+        c.tracks.push_back(t);
+        Rng r(6);
+        playback::Sounding fin{};
+        const auto ev = playThrough(c, 4.0, 4.0, r, 1e9, &fin);
+        CHECK(ev.size() == 2 && ev[0].on && !ev[1].on);
+        CHECK(!fin[2][60]);
+    }
+    // pre-roll (ppq negativo) e bloco vazio nao geram nada
+    {
+        midi::Composition c; midi::Track t; t.notes.push_back({60, 0.0, 1.0, 100, 0}); c.tracks.push_back(t);
+        std::vector<playback::Event> ev;
+        playback::collect(c, 4.0, -2.0, -0.5, ev); CHECK(ev.empty());
+        playback::collect(c, 4.0, 1.0, 1.0, ev); CHECK(ev.empty());
+        playback::collect(c, 0.0, 0.0, 1.0, ev); CHECK(ev.empty());
+    }
+}
+
 int main() {
     testRng();
     testPitchClassSet();
@@ -1173,6 +1335,8 @@ int main() {
     testGrooveHumanize();
     testMoodComplexity();
     testVariationEvolution();
+    testFuzz();
+    testPlayback();
     std::printf("%d verificacoes, %d falhas\n", g_checks, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

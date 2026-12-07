@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.1 — 2026-12-07
+Fase 7: estabilidade. Três bugs de reprodução do loop corrigidos e testados.
+- **Primeira nota da volta do loop era cortada** quando a última nota da pista terminava exatamente no fim do loop e tinha a mesma altura da primeira (comum no baixo na tônica e nas notas em comum dos pads): o note-off saía depois do note-on no mesmo instante. Agora o off sai antes.
+- **Nota presa com bloco de áudio grande** (render/exportação): se o note-on e o note-off caíam no mesmo bloco, o off era ignorado. Corrigido.
+- **Nota presa ao mexer num parâmetro durante a reprodução:** a composição nova substituía a antiga sem soltar o que estava soando. Agora o plugin solta as notas na troca. Também ignora o pré-roll (ppq negativo).
+- O agendamento foi extraído para `Playback.h` (sem JUCE) e o plugin usa a mesma função, o que permitiu testá-lo: o resultado não depende do tamanho do bloco (um bloco gigante, blocos minúsculos e blocos típicos dão os mesmos eventos), on/off sempre se alternam, nada fica preso depois de três voltas, e a emenda do loop está coberta. Quatro mutações de propósito foram detectadas (45, 2742, 92 e 84 falhas).
+- Novo teste de estresse: 2.500 combinações aleatórias de todos os parâmetros (vertente, escala, 1 a 64 compassos, fórmulas de compasso de 1 a 16 tempos, todos os liga/desliga) verificando alturas, velocities, limites do loop, monofonia, ordem das notas, exportação SMF e determinismo. Não achou bugs no gerador. A suíte (22 milhões de verificações) também passa limpa em ASan/UBSan.
+- Novo `docs/TESTE-ABLETON.md`: roteiro do teste final no Ableton.
+- Não testado no Ableton: o plugin compila (arquivos do plugin checados localmente; build completo no CI).
+
 ## 0.9.0 — 2026-12-07
 Fase 6 concluída: Smart Variation e Pattern Evolution.
 - **Smart Variation** (`smartVariation`, botão `VARIATION`, `--variant N`): trava a progressão na seed atual (`lockHarmony` + `harmonySeed`) e sorteia uma seed nova, então os acordes ficam iguais e baixo, lead, arp e ritmo dos acordes mudam. Vale também para o `GENERATE` enquanto `LOCK HARMONY` estiver ligado. Mesma entrada, mesma saída.

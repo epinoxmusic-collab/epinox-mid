@@ -4,11 +4,13 @@
 
 #include <array>
 #include <atomic>
+#include <vector>
 
 #include "epinox/Composition.h"
 #include "epinox/Randomize.h"
 #include "epinox/Midi.h"
 #include "epinox/MidiFile.h"
+#include "epinox/Playback.h"
 
 class EpinoxProcessor final : public juce::AudioProcessor, private juce::Timer {
 public:
@@ -70,9 +72,12 @@ private:
     std::atomic<bool> dirty_{true};
     std::atomic<int> generation_{0};
     std::atomic<double> lastBpm_{128.0};
+    std::atomic<bool> flushPending_{false};  // a composicao mudou: soltar as notas que estavam soando
+
+    std::vector<epinox::playback::Event> events_;  // reservado em prepareToPlay; reutilizado a cada bloco
 
     // estado da thread de audio
-    std::array<std::array<bool, 128>, 16> sounding_{};
+    epinox::playback::Sounding sounding_{};
     double lastEndPpq_ = -1.0;
     bool wasPlaying_ = false;
 

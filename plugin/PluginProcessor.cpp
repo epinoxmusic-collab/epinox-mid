@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "PluginEditor.h"
@@ -184,6 +185,7 @@ void EpinoxProcessor::regenerate() {
         comp_ = std::move(comp);
         loopBeats_ = static_cast<double>(p.bars * p.beatsPerBar);
     }
+    flushPending_ = true;
     ++generation_;
 }
 
@@ -270,6 +272,7 @@ juce::String EpinoxProcessor::describePattern() const {
 }
 
 void EpinoxProcessor::prepareToPlay(double, int) {
+    events_.reserve(8192);
     for (auto& ch : sounding_) ch.fill(false);
     lastEndPpq_ = -1.0;
     wasPlaying_ = false;
@@ -323,6 +326,7 @@ void EpinoxProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
     if (wasPlaying_ && lastEndPpq_ >= 0.0 && std::abs(p0 - lastEndPpq_) > 1e-3) releaseAll();
     wasPlaying_ = true;
     lastEndPpq_ = p1;
+    if (flushPending_.exchange(false)) releaseAll();  // composicao trocada: solta o que ainda soava do padrao antigo
 
     const juce::SpinLock::ScopedTryLockType tl(lock_);
     if (!tl.isLocked()) return;  // a composicao esta sendo trocada; pula este bloco
@@ -332,28 +336,16 @@ void EpinoxProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
     const auto toSample = [&](double beat) {
         return juce::jlimit(0, numSamples - 1, static_cast<int>((beat - p0) / beatsPerSample));
     };
-    const auto kFirst = static_cast<long long>(std::floor(p0 / loop));
-    const auto kLast = static_cast<long long>(std::floor((p1 - 1e-9) / loop));
-
-    for (const auto& track : comp_.tracks) {
-        for (const auto& n : track.notes) {
-            const int ch = juce::jlimit(0, 15, n.channel);
-            for (long long k = kFirst; k <= kLast; ++k) {
-                const double on = static_cast<double>(k) * loop + n.start;
-                const double off = static_cast<double>(k) * loop + std::min(n.end(), loop);
-                if (off >= p0 && off < p1 &&
-                    sounding_[static_cast<std::size_t>(ch)][static_cast<std::size_t>(n.pitch)]) {
-                    midi.addEvent(juce::MidiMessage::noteOff(ch + 1, n.pitch), toSample(off));
-                    sounding_[static_cast<std::size_t>(ch)][static_cast<std::size_t>(n.pitch)] = false;
-                }
-                if (on >= p0 && on < p1) {
-                    midi.addEvent(juce::MidiMessage::noteOn(ch + 1, n.pitch, static_cast<juce::uint8>(n.velocity)),
-                                  toSample(on));
-                    sounding_[static_cast<std::size_t>(ch)][static_cast<std::size_t>(n.pitch)] = true;
-                }
-            }
-        }
-    }
+    if (p1 <= 0.0) return;  // pre-roll do host: nada a tocar ainda
+    // eventos do bloco em ordem de tempo (off antes de on): ver Playback.h
+    epinox::playback::collect(comp_, loop, p0, p1, events_);
+    epinox::playback::resolve(events_, sounding_, [&](const epinox::playback::Event& e) {
+        if (e.isOn)
+            midi.addEvent(juce::MidiMessage::noteOn(e.channel + 1, e.pitch, static_cast<juce::uint8>(e.velocity)),
+                          toSample(e.beat));
+        else
+            midi.addEvent(juce::MidiMessage::noteOff(e.channel + 1, e.pitch), toSample(e.beat));
+    });
 }
 
 juce::AudioProcessorEditor* EpinoxProcessor::createEditor() { return new EpinoxEditor(*this); }
