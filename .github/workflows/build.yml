@@ -46,3 +46,7 @@ jobs:
           cmake -S . -B build-core -DCMAKE_BUILD_TYPE=Release
           cmake --build build-core
           ctest --test-dir build-core --output-on-failure
+      - name: Core tests (ASan + UBSan)
+        run: |
+          g++ -std=c++20 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -Iinclude tests/TestMain.cpp -o epinox_tests_san
+          ./epinox_tests_san

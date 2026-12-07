@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1 — 2026-12-07
+Correção.
+- Teste de Complexity percorria uma composição temporária (`gerar(...).tracks[0].notes`), deixando a referência solta (comportamento indefinido; o MSVC falhou no CI do 0.7.0 e o GCC passou por sorte). Agora a composição é guardada numa variável. A v0.7.0 não deve ser usada: o job do Windows falhou, então não há instalador dela.
+- CI: novo passo com AddressSanitizer + UndefinedBehaviorSanitizer no job Linux.
+- Plugin: o subtítulo da janela mostrava "v0.4" fixo; agora mostra a versão real do build.
+
 ## 0.7.0 — 2026-12-03
 Fase 6 (parte 2): Mood e Complexity.
 - `GenParams::mood` (Dark, Neutral, Bright) e `complexity` (0..1, neutro em 0,5), aplicados por `effectiveParams()` no início de `generateComposition`. **Complexity** soma `0,5 × (complexity − 0,5)` à variação (baixo, lead, arp, sub saem mais da tônica) e à tensão (acordes com mais 7ªs e 9ªs). **Mood** soma à tensão: Dark +0,25, Bright −0,15. Com Neutral e 0,5 a saída é idêntica à anterior.

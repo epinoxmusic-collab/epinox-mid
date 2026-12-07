@@ -1025,8 +1025,10 @@ static void testMoodComplexity() {
         richBright += static_cast<int>(gen::generateComposition(b, 124).tracks[4].notes.size());
         auto lo = p; lo.complexity = 0.0; lo.variation = 0.3;
         auto hi = p; hi.complexity = 1.0; hi.variation = 0.3;
-        for (const auto& n : gen::generateComposition(lo, 124).tracks[0].notes) offRootLow += (n.pitch % 12 != p.scale.root());
-        for (const auto& n : gen::generateComposition(hi, 124).tracks[0].notes) offRootHigh += (n.pitch % 12 != p.scale.root());
+        const auto cLo = gen::generateComposition(lo, 124);  // guarda a composicao: percorrer o temporario deixa a referencia solta
+        const auto cHi = gen::generateComposition(hi, 124);
+        for (const auto& n : cLo.tracks[0].notes) offRootLow += (n.pitch % 12 != p.scale.root());
+        for (const auto& n : cHi.tracks[0].notes) offRootHigh += (n.pitch % 12 != p.scale.root());
     }
     CHECK(richDark > richBright);
     CHECK(offRootHigh > offRootLow);

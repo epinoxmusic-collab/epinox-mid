@@ -270,7 +270,7 @@ void EpinoxEditor::paint(juce::Graphics& g) {
     g.drawText("EPINOX MIDI", 24, 14, 300, 36, juce::Justification::centredLeft);
     g.setColour(kDim);
     g.setFont(fontOf(12.0f));
-    g.drawText("BASS + SUB + LEAD + ARP + CHORDS + PADS   |   v0.4", 24, 48, 400, 18, juce::Justification::centredLeft);
+    g.drawText(juce::String("BASS + SUB + LEAD + ARP + CHORDS + PADS   |   v") + JucePlugin_VersionString, 24, 48, 400, 18, juce::Justification::centredLeft);
     g.setColour(kNeon.withAlpha(0.35f));
     g.drawHorizontalLine(74, 24.0f, static_cast<float>(getWidth() - 24));
 
