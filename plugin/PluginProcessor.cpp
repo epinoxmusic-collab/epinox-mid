@@ -32,6 +32,7 @@ const char* const evolve = "evolve";
 const char* const lockHarmony = "lockHarmony";
 const char* const harmonySeed = "harmonySeed";
 const char* const subOn = "subOn";
+const char* const drumsOn = "drumsOn";
 const char* const complexity = "complexity";
 const char* const humanize = "humanize";
 const char* const leadSeq = "leadSeq";
@@ -44,7 +45,7 @@ const char* const arrange = "arrange";
 
 const char* const kAllIds[] = {id::key,  id::scale,  id::bars,   id::density, id::variation, id::swing,
                                id::octave, id::seed, id::leadOn, id::arpOn,   id::arpDir,    id::arpOcts, id::genre, id::breath, id::leadSeq,
-                               id::chordsOn, id::padsOn, id::tension, id::bassFollow, id::arrange, id::groove, id::humanize, id::mood, id::complexity, id::bassOn, id::subOn, id::evolve, id::lockHarmony, id::harmonySeed};
+                               id::chordsOn, id::padsOn, id::tension, id::bassFollow, id::arrange, id::groove, id::humanize, id::mood, id::complexity, id::bassOn, id::subOn, id::evolve, id::lockHarmony, id::harmonySeed, id::drumsOn};
 }  // namespace
 
 // Marca "sujo" quando qualquer parametro muda (pode ser chamado da thread de audio).
@@ -111,6 +112,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout EpinoxProcessor::createLayou
     layout.add(std::make_unique<AudioParameterInt>(ParameterID{id::harmonySeed, 1}, "Harmony Seed", 0, 9999, 1));
     layout.add(std::make_unique<AudioParameterBool>(ParameterID{id::bassOn, 1}, "Bass", true));
     layout.add(std::make_unique<AudioParameterBool>(ParameterID{id::subOn, 1}, "Sub Bass", true));
+    layout.add(std::make_unique<AudioParameterBool>(ParameterID{id::drumsOn, 1}, "Drums", false));
     layout.add(std::make_unique<AudioParameterChoice>(ParameterID{id::mood, 1}, "Mood",
                                                       StringArray{"Dark", "Neutral", "Bright"}, 1));
     layout.add(std::make_unique<AudioParameterFloat>(ParameterID{id::complexity, 1}, "Complexity",
@@ -177,9 +179,10 @@ void EpinoxProcessor::regenerate() {
     const bool withArp = apvts.getRawParameterValue(id::arpOn)->load() > 0.5f;
     const bool withChords = apvts.getRawParameterValue(id::chordsOn)->load() > 0.5f;
     const bool withPads = apvts.getRawParameterValue(id::padsOn)->load() > 0.5f;
+    const bool withDrums = apvts.getRawParameterValue(id::drumsOn)->load() > 0.5f;
     const bool withBass = apvts.getRawParameterValue(id::bassOn)->load() > 0.5f;
     const bool withSub = apvts.getRawParameterValue(id::subOn)->load() > 0.5f;
-    auto comp = epinox::gen::generateComposition(p, lastBpm_.load(), withLead, withArp, withChords, withPads, withBass, withSub);
+    auto comp = epinox::gen::generateComposition(p, lastBpm_.load(), withLead, withArp, withChords, withPads, withBass, withSub, withDrums);
     {
         const juce::SpinLock::ScopedLockType sl(lock_);
         comp_ = std::move(comp);

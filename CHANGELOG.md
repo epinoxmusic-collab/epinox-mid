@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0 — 2026-12-08
+Camada de Percussão do mockup.
+- `Drums.h`: pista `Drums` no **canal MIDI 10** (mapa GM: kick 36, rim 37, snare 38, clap 39, hat fechado 42, hat aberto 46, conga 63/64, shaker 70). Bumbo em todas as batidas; clap nas batidas 2 e 4 (snare no Trance, nada no Tribal/Afro House); hat aberto no contratempo; hats fantasma (ou shaker em House, Deep House e Afro House) por densidade e seed; congas euclidianas em Tribal e Afro House; rim em densidade alta nas demais; virada no último compasso de cada frase, por `variation`. Swing, Groove, Humanize e Evolution valem para a percussão.
+- Desligada por padrão (`Drums` no painel LAYERS do plugin, `--drums 1` no CLI), então a composição continua com 6 pistas. No arranjo por seções a percussão toca em tudo menos no Breakdown.
+- As pausas fazem parte do padrão rítmico da percussão (não é uma linha melódica contínua); a regra de "sem respiros" vale para as linhas melódicas e continua valendo para elas.
+- Teste: uma virada duplicava o clap da batida 4 (nota repetida na mesma altura); corrigido. Quatro mutações de propósito foram detectadas (72, 49, 234 e 9.752 falhas; a do canal só foi pega depois de trocar a constante por um valor literal no teste). Suíte: 28 milhões de verificações, limpa em ASan/UBSan.
+- Não testado no Ableton: o plugin compila (arquivos do plugin checados localmente; build completo no CI).
+
 ## 0.9.1 — 2026-12-07
 Fase 7: estabilidade. Três bugs de reprodução do loop corrigidos e testados.
 - **Primeira nota da volta do loop era cortada** quando a última nota da pista terminava exatamente no fim do loop e tinha a mesma altura da primeira (comum no baixo na tônica e nas notas em comum dos pads): o note-off saía depois do note-on no mesmo instante. Agora o off sai antes.

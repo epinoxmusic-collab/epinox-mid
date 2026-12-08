@@ -14,7 +14,7 @@
 
 namespace epinox::gen {
 
-enum TrackBit : unsigned { kBass = 1, kSub = 2, kLead = 4, kArp = 8, kChords = 16, kPads = 32, kAllTracks = 63 };
+enum TrackBit : unsigned { kBass = 1, kSub = 2, kLead = 4, kArp = 8, kChords = 16, kPads = 32, kDrums = 64, kAllTracks = 127 };
 
 struct Section {
     const char* name;
@@ -30,6 +30,7 @@ inline unsigned trackBit(const std::string& name) {
     if (name == "Arp") return kArp;
     if (name == "Chords") return kChords;
     if (name == "Pads") return kPads;
+    if (name == "Drums") return kDrums;
     return kAllTracks;  // pista desconhecida: nao filtra
 }
 
@@ -37,13 +38,13 @@ inline std::vector<Section> makeArrangement(int totalBars) {
     if (totalBars < 1) throw std::invalid_argument("totalBars deve ser >= 1");
     struct Tpl { const char* name; int weight; unsigned mask; };
     static const Tpl all[] = {
-        {"Intro", 1, kBass | kPads},
-        {"Build", 1, kBass | kArp | kChords | kPads},
+        {"Intro", 1, kBass | kPads | kDrums},
+        {"Build", 1, kBass | kArp | kChords | kPads | kDrums},
         {"Drop", 2, kAllTracks},
         {"Breakdown", 1, kLead | kChords | kPads},
-        {"Build 2", 1, kBass | kSub | kArp | kChords | kPads},
+        {"Build 2", 1, kBass | kSub | kArp | kChords | kPads | kDrums},
         {"Drop 2", 2, kAllTracks},
-        {"Outro", 1, kBass | kSub | kPads},
+        {"Outro", 1, kBass | kSub | kPads | kDrums},
     };
     const int blocks = totalBars / 4;  // blocos de 4 compassos (frases)
     if (blocks < 1) return {{"Drop", 0, totalBars, kAllTracks}};

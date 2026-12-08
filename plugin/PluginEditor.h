@@ -80,7 +80,7 @@ private:
 
     // camadas (liga/desliga por pista)
     juce::ToggleButton bassBtn_{"Bass"}, subBtn_{"Sub Bass"}, leadBtn_{"Lead"}, arpBtn_{"Arp"},
-        chordsBtn_{"Chords"}, padsBtn_{"Pads"};
+        chordsBtn_{"Chords"}, padsBtn_{"Pads"}, drumsBtn_{"Drums"};
 
     // abas de secao sobre o piano roll
     std::vector<std::unique_ptr<juce::TextButton>> sectionBtns_;
@@ -94,7 +94,7 @@ private:
 
     // areas desenhadas no paint (calculadas em resized)
     juce::Rectangle<int> topArea_, sideArea_, stripArea_, layersArea_;
-    std::array<juce::Rectangle<int>, 6> layerRows_;
+    std::array<juce::Rectangle<int>, 7> layerRows_;
 
     using CA = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using SA = juce::AudioProcessorValueTreeState::SliderAttachment;
@@ -102,7 +102,7 @@ private:
     std::unique_ptr<CA> keyA_, scaleA_, barsA_, arpDirA_, moodA_;
     std::unique_ptr<SA> evolveA_, densityA_, variationA_, complexityA_, seedA_, tensionA_, octaveA_, swingA_, grooveA_,
         humanizeA_, breathA_, arpOctsA_;
-    std::unique_ptr<BA> lockA_, leadSeqA_, bassFollowA_, arrangeA_, bassA_, subA_, leadA_, arpA_, chordsA_, padsA_;
+    std::unique_ptr<BA> lockA_, leadSeqA_, bassFollowA_, arrangeA_, bassA_, subA_, leadA_, arpA_, chordsA_, padsA_, drumsA_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(EpinoxEditor)
 };

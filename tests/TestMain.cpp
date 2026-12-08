@@ -1176,11 +1176,11 @@ static void testFuzz() {
         p.arpDirection = static_cast<gen::ArpDirection>(rng.range(0, 3));
         p.seed = static_cast<std::uint64_t>(rng.range(0, 9999));
         const bool wl = rng.chance(0.8), wa = rng.chance(0.8), wc = rng.chance(0.8), wp = rng.chance(0.8),
-                   wb = rng.chance(0.9), ws = rng.chance(0.9);
+                   wb = rng.chance(0.9), ws = rng.chance(0.9), wd = rng.chance(0.5);
 
         midi::Composition c;
         bool threw = false;
-        try { c = gen::generateComposition(p, 60.0 + 120.0 * u(), wl, wa, wc, wp, wb, ws); } catch (...) { threw = true; }
+        try { c = gen::generateComposition(p, 60.0 + 120.0 * u(), wl, wa, wc, wp, wb, ws, wd); } catch (...) { threw = true; }
         CHECK(!threw);
         if (threw) continue;
         const double loop = static_cast<double>(p.bars) * p.beatsPerBar;
@@ -1193,7 +1193,7 @@ static void testFuzz() {
                 CHECK(n.velocity >= 1 && n.velocity <= 127);
                 CHECK(n.length > 0.0 && n.start >= 0.0);
                 CHECK(n.start + n.length <= loop + 1e-6);
-                CHECK(n.channel >= 0 && n.channel <= 5);
+                CHECK(n.channel >= 0 && n.channel <= 9);
                 if (i + 1 < t.notes.size()) CHECK(t.notes[i].start <= t.notes[i + 1].start + 1e-9);  // ordenadas
                 if (i + 1 < t.notes.size() && (t.name == "Bass" || t.name == "Sub Bass" || t.name == "Lead" || t.name == "Arp"))
                     CHECK(n.start + n.length <= t.notes[i + 1].start + 1e-9);  // monofonia
@@ -1211,7 +1211,7 @@ static void testFuzz() {
         }
         // determinismo
         if (it % 50 == 0) {
-            const auto c2 = gen::generateComposition(p, c.bpm, wl, wa, wc, wp, wb, ws);
+            const auto c2 = gen::generateComposition(p, c.bpm, wl, wa, wc, wp, wb, ws, wd);
             CHECK(midi::toSmf(c) == midi::toSmf(c2));
         }
     }
@@ -1316,6 +1316,87 @@ static void testPlayback() {
     }
 }
 
+// ---------- Percussao ----------
+static void testDrums() {
+    using namespace epinox;
+    // desligada por padrao: composicao continua com 6 pistas
+    { gen::GenParams p; CHECK(gen::generateComposition(p, 124).tracks.size() == 6); }
+    for (int gi = 0; gi < gen::kGenreCount; ++gi)
+        for (std::uint64_t seed = 1; seed <= 8; ++seed) {
+            gen::GenParams p; p.genre = static_cast<gen::Genre>(gi); p.bars = 8; p.seed = seed; p.density = (seed % 2) ? 0.9 : 0.3;
+            const auto c = gen::generateComposition(p, 124, true, true, true, true, true, true, true);
+            CHECK(c.tracks.size() == 7 && c.tracks.back().name == "Drums");
+            const auto& d = c.tracks.back();
+            CHECK(midi::toSmf(c) == midi::toSmf(gen::generateComposition(p, 124, true, true, true, true, true, true, true)));
+            CHECK(parseSmf(midi::toSmf(c)).tracks == 8);
+            int kicks = 0, claps = 0, snares = 0, congas = 0, rims = 0, open = 0;
+            std::map<int, std::vector<std::pair<double, double>>> byPitch;
+            for (const auto& n : d.notes) {
+                CHECK(n.channel == 9);  // canal MIDI 10 (GM drums), valor literal de proposito
+                const int pt = n.pitch;
+                CHECK(pt == 36 || pt == 37 || pt == 38 || pt == 39 || pt == 42 || pt == 46 || pt == 70 || pt == 63 || pt == 64);
+                if (pt == 36) { ++kicks; CHECK(std::fabs(n.start - std::floor(n.start)) < 1e-9); }  // bumbo sempre na batida
+                if (pt == 39) ++claps;
+                if (pt == 38) ++snares;
+                if (pt == 63 || pt == 64) ++congas;
+                if (pt == 37) ++rims;
+                if (pt == 46) { ++open; CHECK(std::fabs(std::fmod(n.start, 1.0) - 0.5) < 1e-9); }   // hat aberto no contratempo (sem swing 8ths)
+                byPitch[pt].push_back({n.start, n.length});
+            }
+            CHECK(kicks == p.bars * p.beatsPerBar);       // quatro no chao: um por batida
+            CHECK(open == p.bars * p.beatsPerBar);
+            const bool tribalLike = p.genre == gen::Genre::Tribal || p.genre == gen::Genre::AfroHouse;
+            if (tribalLike) {  // sem backbeat: clap/snare so aparecem nas viradas (ultima batida do compasso 4 da frase)
+                CHECK(congas > 0);
+                for (const auto& n : d.notes)
+                    if (n.pitch == 39 || n.pitch == 38) {
+                        const int bar = static_cast<int>(n.start / p.beatsPerBar + 1e-9);
+                        CHECK(bar % 4 == 3 && n.start - bar * p.beatsPerBar >= p.beatsPerBar - 1.0 - 1e-9);
+                    }
+            }
+            else if (p.genre == gen::Genre::Trance) { CHECK(claps == 0); CHECK(snares >= p.bars * 2); }
+            else { CHECK(snares == 0); CHECK(claps >= p.bars * 2); }
+            if (!tribalLike) CHECK(congas == 0);
+            if (!tribalLike && p.density <= 0.55) CHECK(rims == 0);
+            if (!tribalLike && p.density > 0.55) CHECK(rims > 0);
+            // mesma altura nunca se sobrepoe
+            for (auto& kv : byPitch) {
+                auto v = kv.second; std::sort(v.begin(), v.end());
+                for (std::size_t i = 0; i + 1 < v.size(); ++i) CHECK(v[i].first + v[i].second <= v[i + 1].first + 1e-9);
+            }
+        }
+    // a seed muda os hats fantasma; sem hats extras com density 0
+    {
+        gen::GenParams a, b; a.seed = 1; b.seed = 2; a.density = b.density = 0.8; a.bars = b.bars = 8;
+        CHECK(midi::toSmf(gen::generateComposition(a, 124, false, false, false, false, false, false, true)) !=
+              midi::toSmf(gen::generateComposition(b, 124, false, false, false, false, false, false, true)));
+        a.density = 0.0; a.variation = 0.0;
+        const auto d0 = gen::generateDrums(a);
+        for (const auto& n : d0.notes) CHECK(n.pitch != 42 && n.pitch != 70);
+    }
+    // arranjo: a percussao sai no Breakdown e fica nos Drops
+    {
+        gen::GenParams p; p.bars = 32; p.arrange = true; p.seed = 4;
+        const auto c = gen::generateComposition(p, 124, true, true, true, true, true, true, true);
+        const auto secs = gen::makeArrangement(32);
+        const auto& d = c.tracks.back();
+        for (const auto& sc : secs) {
+            int cnt = 0;
+            for (const auto& n : d.notes) { const int bar = static_cast<int>(n.start / 4 + 1e-9); if (bar >= sc.startBar && bar < sc.startBar + sc.bars) ++cnt; }
+            if (std::string(sc.name) == "Breakdown") CHECK(cnt == 0);
+            if (std::string(sc.name).rfind("Drop", 0) == 0) CHECK(cnt > 0);
+        }
+    }
+    // groove/humanize/evolution nao criam nem removem notas da percussao
+    {
+        gen::GenParams p; p.bars = 8; p.seed = 3;
+        auto q = p; q.groove = 1.0; q.humanize = 1.0; q.evolve = 1.0;
+        const auto a = gen::generateComposition(p, 124, false, false, false, false, false, false, true);
+        const auto b = gen::generateComposition(q, 124, false, false, false, false, false, false, true);
+        CHECK(a.tracks[0].notes.size() == b.tracks[0].notes.size());
+    }
+}
+
 int main() {
     testRng();
     testPitchClassSet();
@@ -1337,6 +1418,7 @@ int main() {
     testVariationEvolution();
     testFuzz();
     testPlayback();
+    testDrums();
     std::printf("%d verificacoes, %d falhas\n", g_checks, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

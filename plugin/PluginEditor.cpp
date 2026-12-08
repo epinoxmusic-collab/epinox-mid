@@ -5,7 +5,7 @@
 namespace {
 const juce::Colour kBlack(0xff0b0d0c), kGraphite(0xff1a1d1b), kPanel(0xff232724);
 const juce::Colour kNeon(0xff39ff14), kDim(0xff7a8a78), kSub(0xff00c2a8);
-const juce::Colour kLead(0xffffe94d), kArp(0xff4da6ff), kChords(0xffff7a59), kPads(0xffb28dff);
+const juce::Colour kLead(0xffffe94d), kArp(0xff4da6ff), kChords(0xffff7a59), kPads(0xffb28dff), kDrums(0xffff9f1c);
 
 juce::Colour trackColour(const std::string& name) {
     if (name == "Sub Bass") return kSub;
@@ -13,6 +13,7 @@ juce::Colour trackColour(const std::string& name) {
     if (name == "Arp") return kArp;
     if (name == "Chords") return kChords;
     if (name == "Pads") return kPads;
+    if (name == "Drums") return kDrums;
     return kNeon;
 }
 juce::Font fontOf(float h, int style = juce::Font::plain) { return juce::Font(juce::FontOptions(h, style)); }
@@ -213,6 +214,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     styleToggle(arpBtn_, kArp);
     styleToggle(chordsBtn_, kChords);
     styleToggle(padsBtn_, kPads);
+    styleToggle(drumsBtn_, kDrums);
     for (auto* b : {&leadSeqBtn_, &bassFollowBtn_, &arrangeBtn_, &lockBtn_}) styleToggle(*b, kNeon);
     lockBtn_.setTooltip("Trava a progressao: GENERATE e VARIATION mudam os padroes mas mantem os acordes");
     leadSeqBtn_.setTooltip("Lead toca todos os passos, sem pausas");
@@ -261,6 +263,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     a(bassA_, "bassOn", bassBtn_);           a(subA_, "subOn", subBtn_);
     a(leadA_, "leadOn", leadBtn_);           a(arpA_, "arpOn", arpBtn_);
     a(chordsA_, "chordsOn", chordsBtn_);     a(padsA_, "padsOn", padsBtn_);
+    a(drumsA_, "drumsOn", drumsBtn_);
 
     generateBtn_.setColour(juce::TextButton::buttonColourId, kNeon.withAlpha(0.18f));
     generateBtn_.setColour(juce::TextButton::textColourOffId, kNeon);
@@ -400,8 +403,8 @@ void EpinoxEditor::paint(juce::Graphics& g) {
     g.setColour(kNeon);
     g.setFont(fontOf(14.0f, juce::Font::bold));
     g.drawText("LAYERS", layersArea_.getX() + 14, layersArea_.getY() + 8, 200, 22, juce::Justification::centredLeft);
-    const juce::Colour cols[6] = {kNeon, kSub, kLead, kArp, kChords, kPads};
-    for (std::size_t i = 0; i < 6; ++i) {
+    const juce::Colour cols[7] = {kNeon, kSub, kLead, kArp, kChords, kPads, kDrums};
+    for (std::size_t i = 0; i < 7; ++i) {
         const auto row = layerRows_[i];
         g.setColour(cols[i]);
         g.fillEllipse(static_cast<float>(row.getX() + 6), static_cast<float>(row.getCentreY() - 5), 10.0f, 10.0f);
@@ -470,8 +473,8 @@ void EpinoxEditor::resized() {
     {
         auto l = layersArea_.reduced(12, 10);
         l.removeFromTop(26);
-        juce::ToggleButton* btns[6] = {&bassBtn_, &subBtn_, &leadBtn_, &arpBtn_, &chordsBtn_, &padsBtn_};
-        for (std::size_t i = 0; i < 6; ++i) {
+        juce::ToggleButton* btns[7] = {&bassBtn_, &subBtn_, &leadBtn_, &arpBtn_, &chordsBtn_, &padsBtn_, &drumsBtn_};
+        for (std::size_t i = 0; i < 7; ++i) {
             layerRows_[i] = l.removeFromTop(40);
             btns[i]->setBounds(layerRows_[i].withTrimmedLeft(26));
         }

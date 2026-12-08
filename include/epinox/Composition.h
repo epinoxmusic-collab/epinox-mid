@@ -5,6 +5,7 @@
 #include "epinox/Arp.h"
 #include "epinox/Arrangement.h"
 #include "epinox/Chords.h"
+#include "epinox/Drums.h"
 #include "epinox/Generators.h"
 #include "epinox/Evolution.h"
 #include "epinox/Harmony.h"
@@ -16,7 +17,7 @@ namespace epinox::gen {
 
 inline midi::Composition generateComposition(const GenParams& params, double bpm, bool withLead = true,
                                              bool withArp = true, bool withChords = true, bool withPads = true,
-                                             bool withBass = true, bool withSub = true) {
+                                             bool withBass = true, bool withSub = true, bool withDrums = false) {
     const GenParams p = effectiveParams(params);  // Mood e Complexity
     midi::Composition c;
     c.bpm = bpm;
@@ -30,6 +31,7 @@ inline midi::Composition generateComposition(const GenParams& params, double bpm
     if (withArp) c.tracks.push_back(generateArp(p, prog));
     if (withChords) c.tracks.push_back(generateChords(p, prog));
     if (withPads) c.tracks.push_back(generatePads(p, prog));
+    if (withDrums) c.tracks.push_back(generateDrums(p));
     if (p.arrange) applyArrangement(c, makeArrangement(p.bars));
     applyEvolution(c, p.evolve, p.seed);
     applyGroove(c, p.groove);

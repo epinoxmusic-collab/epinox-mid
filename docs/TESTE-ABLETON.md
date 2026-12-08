@@ -12,7 +12,7 @@ Use um projeto **novo** (um projeto antigo pode restaurar o estado salvo de uma 
 
 ## 2. Gerar e tocar (teste 1 pendente: MIDI From por canal)
 1. Toque o transporte. O plugin emite MIDI sincronizado ao playhead, em loop pelo número de compassos.
-2. Crie 6 faixas de instrumento e, em cada uma, escolha em *MIDI From*: a faixa do EPINOX MIDI e o canal: 1 Bass, 2 Sub, 3 Lead, 4 Arp, 5 Chords, 6 Pads. Cada faixa deve tocar só a sua linha.
+2. Crie 6 faixas de instrumento e, em cada uma, escolha em *MIDI From*: a faixa do EPINOX MIDI e o canal: 1 Bass, 2 Sub, 3 Lead, 4 Arp, 5 Chords, 6 Pads (e 10 para a Percussão, se ligar `Drums` no painel LAYERS; use um Drum Rack). Cada faixa deve tocar só a sua linha.
 3. Deixe 4 ou 8 compassos em loop por 1 minuto. Não deve haver nota presa nem falha na volta do loop (a primeira nota da volta toca inteira).
 4. Mexa em DENSITY, TENSION e outros sliders **durante** a reprodução: não deve ficar nota presa.
 5. Pare o transporte: todas as notas devem soltar.
