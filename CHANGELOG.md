@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.14.0 — 2026-12-08
+Presets de fábrica: lote 3, mais 30 (total 71). Build e instalador para Windows e Mac (CI: `windows` e `macos`).
+- Techno: Concrete Jungle, Strobe Tunnel, Hard Groove, Dystopia.
+- Melodic Techno: Aurora Veil, Silent Cathedral, Moonlit Run, Stardust.
+- Progressive House: Golden Hour, Night Bus, Skyline Drift.
+- House: Garage Heat, Sunday Brunch, Warehouse Soul, Jackin Groove.
+- Deep House: Blue Hour, Rooftop Lounge, Smoky Basement.
+- Tribal: Ancestral Fire, Dust Storm, Temple Run.
+- Afro House: Baobab Groove, Lagos Nights, Marimba Sun.
+- Minimal: Glitch Garden, Pinstripe, Tiny Machines.
+- Trance: Sunrise Gate, Acid Dreams, Stellar Rush.
+- Todos com BPM sugerido na faixa da vertente. `--preset` do CLI vai de 0 a 70. Cada vertente tem agora pelo menos 6 presets.
+- Testes: 71 nomes únicos, valores válidos, nenhum preset gera a mesma composição que outro. Mutações de propósito (BPM fora da vertente, nome repetido entre lotes) detectadas. Suíte com 28 milhões de verificações, limpa em ASan/UBSan.
+- Só dados: a interface e o plugin são os da v0.13.0.
+
 ## 0.13.0 — 2026-12-08
 Build e instalador para Windows **e** Mac (regra permanente do projeto).
 - Novo job `macos` no CI: testes do core com AppleClang, plugin VST3 universal (arm64 + x86_64, macOS 11+), assinatura ad hoc, verificação (`lipo`, `codesign --verify`) e instalador `EpinoxMidi-Mac.pkg` (instala em `/Library/Audio/Plug-Ins/VST3`; um `postinstall` remove a quarentena do bundle). Também gera `EpinoxMidi-Mac-VST3.zip`. Artefato: `epinox-midi-mac`.

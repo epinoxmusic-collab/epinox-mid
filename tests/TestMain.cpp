@@ -1402,11 +1402,11 @@ static void testDrums() {
 static void testPresets() {
     using namespace epinox;
     const auto& table = gen::factoryPresets();
-    CHECK(table.size() == 41);
+    CHECK(table.size() == 71);
     {  // todas as vertentes tem presets (pelo menos 3 cada)
         int perGenre[gen::kGenreCount] = {};
         for (const auto& f : table) ++perGenre[static_cast<int>(f.genre)];
-        for (int c : perGenre) CHECK(c >= 3);
+        for (int c : perGenre) CHECK(c >= 6);
     }
     std::set<std::string> names;
     bool anyNoDrums = false, anyDrums = false;
