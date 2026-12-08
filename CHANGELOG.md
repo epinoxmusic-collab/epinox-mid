@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.0 — 2026-12-08
+Build e instalador para Windows **e** Mac (regra permanente do projeto).
+- Novo job `macos` no CI: testes do core com AppleClang, plugin VST3 universal (arm64 + x86_64, macOS 11+), assinatura ad hoc, verificação (`lipo`, `codesign --verify`) e instalador `EpinoxMidi-Mac.pkg` (instala em `/Library/Audio/Plug-Ins/VST3`; um `postinstall` remove a quarentena do bundle). Também gera `EpinoxMidi-Mac-VST3.zip`. Artefato: `epinox-midi-mac`.
+- Windows continua com `EpinoxMidi-Setup.exe` (artefato `epinox-midi-vst3`). O número da versão vem de um único lugar (`CMakeLists.txt`) e vai para os dois instaladores.
+- CMake: no macOS força binário universal e alvo mínimo 11.0.
+- `CLAUDE.md`, README e `docs/TESTE-ABLETON.md` com a regra e as instruções de instalação do Mac. Limite honesto: sem conta Apple Developer o pacote não é assinado com Developer ID nem notarizado, então o macOS pode pedir "Abrir mesmo assim".
+- Não testado em Mac real: o build do Mac só foi validado pelo CI (esta versão é a primeira com esse job).
+
 ## 0.12.0 — 2026-12-08
 Presets de fábrica: lote 2, mais 30 (total 41).
 - Techno: Industrial Pulse, Rave Bunker, Rolling Tunnel, Acid Rain, Berlin Basement.

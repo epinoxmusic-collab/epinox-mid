@@ -1,5 +1,12 @@
 cmake_minimum_required(VERSION 3.22)
-project(EpinoxMidi VERSION 0.12.0 LANGUAGES C CXX)
+
+# macOS: binario universal (Apple Silicon + Intel), minimo macOS 11. Precisa vir antes de project().
+if(APPLE)
+  set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Arquiteturas do macOS" FORCE)
+  set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "macOS minimo" FORCE)
+endif()
+
+project(EpinoxMidi VERSION 0.13.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

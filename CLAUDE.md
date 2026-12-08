@@ -6,5 +6,6 @@
 - O plugin deve continuar sendo instrumento VST3 (`IS_SYNTH TRUE`); efeito MIDI não abre no Ableton Live 12.
 - Nenhum gerador pode inserir pausas ("respiros") por conta própria: pausa só com `breath > 0`. Linhas sequenciadas precisam ficar contínuas.
 - Registre mudanças em `CHANGELOG.md`. Não marque como concluído o que não foi testado.
+- REGRA PERMANENTE: o plugin é sempre para Windows e Mac. Toda entrega precisa de build e instalador para os dois (CI: job `windows` gera `EpinoxMidi-Setup.exe`; job `macos` gera `EpinoxMidi-Mac.pkg`, binário universal arm64+x86_64) e do número da versão no CHANGELOG, no commit e no resumo ao usuário.
 - JUCE vem de `external/JUCE` (clonado pelo CI, fora do git).
 - Alvo visual da interface: `docs/ui-mockup.png` (menu lateral com os módulos, Full Composition Engine, controles Key/Scale/BPM/Genre/Mood/Complexity/Groove/Density/Variation/Length, piano roll multipista, transporte, Export/Import MIDI). A UI atual (v0.5) cobre Bass, Sub, Lead, Arp, Chords e Pads; evoluir em direção ao mockup conforme os módulos forem entregues.

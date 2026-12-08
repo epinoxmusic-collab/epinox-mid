@@ -37,6 +37,46 @@ jobs:
             build-plugin/plugin/EpinoxMidi_artefacts/Release/VST3
             installer-out/EpinoxMidi-Setup.exe
 
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get JUCE
+        run: git clone --depth 1 https://github.com/juce-framework/JUCE external/JUCE
+      - name: Core tests (AppleClang)
+        run: |
+          cmake -S . -B build-core -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-core
+          ctest --test-dir build-core --output-on-failure
+      - name: Plugin VST3 (JUCE, universal arm64 + x86_64)
+        run: |
+          cmake -S . -B build-plugin -DEPINOX_BUILD_PLUGIN=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-plugin --target EpinoxMidi_VST3 --parallel
+      - name: Sign (ad hoc), check and build installer (.pkg)
+        run: |
+          set -euo pipefail
+          VER=$(sed -n 's/^project(EpinoxMidi VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          BUNDLE=$(find build-plugin -type d -name EpinoxMidi.vst3 | head -1)
+          echo "Versao $VER, bundle: $BUNDLE"
+          lipo -archs "$BUNDLE/Contents/MacOS/EpinoxMidi"
+          codesign --force --deep -s - "$BUNDLE"
+          codesign --verify --deep --strict "$BUNDLE"
+          mkdir -p installer-out
+          pkgbuild --component "$BUNDLE" \
+            --install-location "/Library/Audio/Plug-Ins/VST3" \
+            --scripts installer-mac \
+            --identifier com.epinoxmusic.midi.vst3 \
+            --version "$VER" \
+            installer-out/EpinoxMidi-Mac.pkg
+          ditto -c -k --keepParent "$BUNDLE" installer-out/EpinoxMidi-Mac-VST3.zip
+          pkgutil --payload-files installer-out/EpinoxMidi-Mac.pkg | head -5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: epinox-midi-mac
+          path: |
+            installer-out/EpinoxMidi-Mac.pkg
+            installer-out/EpinoxMidi-Mac-VST3.zip
+
   linux-core:
     runs-on: ubuntu-latest
     steps:

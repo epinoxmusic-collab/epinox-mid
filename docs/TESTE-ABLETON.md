@@ -1,7 +1,10 @@
 # Roteiro de teste no Ableton Live 12 (versão final)
 
-Instale o `EpinoxMidi-Setup.exe` do artefato `epinox-midi-vst3` do último CI verde (o instalador copia
-`EpinoxMidi.vst3` para `C:\Program Files\Common Files\VST3`). Em *Settings > Plug-ins*, clique em **Rescan**.
+**Windows:** instale o `EpinoxMidi-Setup.exe` do artefato `epinox-midi-vst3` do último CI verde (o instalador copia
+`EpinoxMidi.vst3` para `C:\Program Files\Common Files\VST3`).
+**Mac:** instale o `EpinoxMidi-Mac.pkg` do artefato `epinox-midi-mac` (copia o VST3 para `/Library/Audio/Plug-Ins/VST3`). O pacote não é
+notarizado: se o macOS bloquear, botão direito no `.pkg` > *Abrir*, ou Ajustes do Sistema > Privacidade e Segurança > *Abrir mesmo assim*.
+Em *Settings > Plug-ins* (Mac: *Preferences > Plug-ins*), ative os VST3 de sistema e clique em **Rescan**.
 Use um projeto **novo** (um projeto antigo pode restaurar o estado salvo de uma versão velha).
 
 ## 1. Carregar e interface
