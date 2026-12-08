@@ -11,6 +11,7 @@
 #include "epinox/Midi.h"
 #include "epinox/MidiFile.h"
 #include "epinox/Playback.h"
+#include "epinox/Presets.h"
 
 class EpinoxProcessor final : public juce::AudioProcessor, private juce::Timer {
 public:
@@ -47,6 +48,7 @@ public:
     void smartVariation();                 // VARIATION: mesmos acordes, padroes novos
     void randomizeSeed();                  // so a seed (NEW SEED)
     void randomizeAll();                   // tonalidade, escala, densidade etc. dentro da vertente (RANDOMIZE)
+    void applyFactoryPreset(int index);    // PRESET de fabrica (nome, vertente, escala, clima, tudo)
     void selectGenre(int genreIndex);      // escolhe a vertente e aplica os valores centrais dela aos controles
     epinox::gen::GenParams currentParams() const;
     epinox::midi::Composition snapshot() const;  // copia da composicao atual

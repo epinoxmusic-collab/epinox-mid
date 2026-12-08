@@ -23,6 +23,7 @@ Use um projeto **novo** (um projeto antigo pode restaurar o estado salvo de uma 
 
 ## 4. Recursos
 - Vertente: troque pelo seletor e pelas setas; o preset aplica BPM sugerido, escala e densidade.
+- `PRESET` (página COMPOSER): escolha cada um dos 11 presets de fábrica; a vertente, a tonalidade, a escala, o tamanho e os controles mudam, e o rodapé mostra o BPM sugerido (ajuste o BPM do Ableton). Presets com percussão ligam a camada Drums.
 - `RANDOMIZE` muda tonalidade, escala e controles dentro da vertente; `GENERATE` muda só a seed.
 - `VARIATION`: mantém os acordes e muda os padrões. `LOCK HARMONY` (página HARMONY) trava a progressão.
 - `EVOLUTION`: o volume cresce a cada frase de 4 compassos, com viradas de oitava no fim.

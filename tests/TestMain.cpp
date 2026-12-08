@@ -14,6 +14,7 @@
 #include "epinox/Harmony.h"
 #include "epinox/Midi.h"
 #include "epinox/Playback.h"
+#include "epinox/Presets.h"
 #include "epinox/MidiFile.h"
 #include "epinox/Motif.h"
 #include "epinox/PitchClassSet.h"
@@ -1397,6 +1398,43 @@ static void testDrums() {
     }
 }
 
+// ---------- Presets de fabrica ----------
+static void testPresets() {
+    using namespace epinox;
+    const auto& table = gen::factoryPresets();
+    CHECK(table.size() >= 10);
+    std::set<std::string> names;
+    bool anyNoDrums = false, anyDrums = false;
+    for (std::size_t i = 0; i < table.size(); ++i) {
+        const auto& f = table[i];
+        CHECK(names.insert(f.name).second);  // nomes unicos
+        CHECK(f.key >= 0 && f.key <= 11);
+        CHECK(f.scaleId >= 0 && f.scaleId <= theory::ScaleId::MinorPentatonic);
+        CHECK(f.bars == 1 || f.bars == 2 || f.bars == 4 || f.bars == 8 || f.bars == 16 || f.bars == 32 || f.bars == 64);
+        const auto& pr = gen::genreProfile(f.genre);
+        CHECK(f.bpm >= pr.bpmMin - 2 && f.bpm <= pr.bpmMax + 4);  // BPM coerente com a vertente
+        (f.drums ? anyDrums : anyNoDrums) = true;
+        for (double v : {f.density, f.variation, f.swing, f.tension, f.complexity, f.groove, f.humanize, f.evolve})
+            CHECK(v >= 0.0 && v <= 1.0);
+        gen::GenParams base; base.seed = 321; base.octave = 3; base.breath = 0.0;
+        const auto p = gen::applyFactoryPreset(base, static_cast<int>(i));
+        p.validate();
+        CHECK(p.seed == 321 && p.octave == 3);  // seed e oitavas do usuario preservadas
+        CHECK(p.genre == f.genre && p.bars == f.bars && p.scale.root() == f.key && p.scale.id() == f.scaleId);
+        CHECK(p.arrange == f.arrange && p.mood == f.mood && p.complexity == f.complexity && p.evolve == f.evolve);
+        CHECK(p.density == f.density && p.variation == f.variation && p.swing == f.swing && p.tension == f.tension);
+        CHECK(p.groove == f.groove && p.humanize == f.humanize && !p.lockHarmony);
+        const auto c = gen::generateComposition(p, f.bpm, true, true, true, true, true, true, f.drums);
+        CHECK(c.tracks.size() == (f.drums ? 7u : 6u));
+        for (const auto& t : c.tracks) CHECK(!t.notes.empty() || p.arrange);
+        CHECK(midi::toSmf(c) == midi::toSmf(gen::generateComposition(p, f.bpm, true, true, true, true, true, true, f.drums)));
+    }
+    CHECK(anyDrums && anyNoDrums);
+    // indices fora da faixa sao limitados
+    CHECK(std::string(gen::factoryPreset(-5).name) == table.front().name);
+    CHECK(std::string(gen::factoryPreset(999).name) == table.back().name);
+}
+
 int main() {
     testRng();
     testPitchClassSet();
@@ -1419,6 +1457,7 @@ int main() {
     testFuzz();
     testPlayback();
     testDrums();
+    testPresets();
     std::printf("%d verificacoes, %d falhas\n", g_checks, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

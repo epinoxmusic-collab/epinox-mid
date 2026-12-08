@@ -5,7 +5,7 @@ Plugin VST3 (JUCE, C++20) para Ableton Live 12, com um core de teoria musical in
 
 **EPINOX MUSIC TECHNOLOGY** — Technology with purpose. Music without limits.
 
-## Estado (v0.10.0)
+## Estado (v0.11.0)
 | Fase | Módulo | Estado |
 |---|---|---|
 | 1 | MIDI Core (notas, pistas, export SMF) | feito, testado |
@@ -21,11 +21,12 @@ Plugin VST3 (JUCE, C++20) para Ableton Live 12, com um core de teoria musical in
 | 6 | Mood e Complexity (ajustam tensão e variação; Mood também orienta o Randomize) | feito (core), testado |
 | 6 | Smart Variation (mesmos acordes, padrões novos) e Pattern Evolution (dinâmica por frase, viradas de oitava) | feito (core), testado |
 | 7 | Percussão (kick, clap, hats, congas por vertente; canal 10) | feito (core), testado |
+| 7 | 11 presets de fábrica com nome (seletor `PRESET`, `--preset N`) | feito (core), testado |
 | 7 | Teste de estresse (2.500 combinações), agendamento do loop testado, roteiro de teste no Ableton (`docs/TESTE-ABLETON.md`) | feito (core), testado |
 | 7 | Validação final no Ableton | pendente (depende do usuário) |
 
 ## Estrutura
-- `include/epinox/` — core (só headers, C++ padrão): `Midi.h`, `MidiFile.h`, `Rng.h`, `PitchClassSet.h`, `Scale.h`, `Motif.h`, `Rhythm.h`, `GenParams.h`, `Harmony.h`, `Genre.h`, `Randomize.h`, `Generators.h` (Bass/Sub), `Lead.h`, `Arp.h`, `Chords.h` (Chords/Pads), `Arrangement.h` (seções), `Humanize.h` (groove/humanize), `Evolution.h` (evolução por frase), `Playback.h` (agendamento do loop), `Drums.h` (percussão), `Composition.h`
+- `include/epinox/` — core (só headers, C++ padrão): `Midi.h`, `MidiFile.h`, `Rng.h`, `PitchClassSet.h`, `Scale.h`, `Motif.h`, `Rhythm.h`, `GenParams.h`, `Harmony.h`, `Genre.h`, `Randomize.h`, `Generators.h` (Bass/Sub), `Lead.h`, `Arp.h`, `Chords.h` (Chords/Pads), `Arrangement.h` (seções), `Humanize.h` (groove/humanize), `Evolution.h` (evolução por frase), `Playback.h` (agendamento do loop), `Drums.h` (percussão), `Presets.h` (presets de fábrica), `Composition.h`
 - `tests/TestMain.cpp` — testes do core (`epinox_tests`)
 - `tools/epinox_gen.cpp` — CLI que gera um `.mid` (Bass + Sub) sem DAW
 - `plugin/` — plugin VST3 (JUCE)

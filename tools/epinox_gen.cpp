@@ -1,7 +1,7 @@
 // epinox_gen: gera Bass, Sub Bass, Lead, Arp, Chords e Pads e grava um .mid. Util para testar o core sem DAW.
 // Opcoes extras: --arp-dir up|down|updown|random  --arp-octaves 1..3  --lead 0|1  --arp 0|1  --chords 0|1  --pads 0|1  --drums 0|1 (percussao, canal 10)  --tension 0..1
 // Vertentes: --genre "Techno|Melodic Techno|Progressive House|House|Deep House|Tribal|Afro House|Minimal|Trance"
-//   --breath 0..1 (pausas; 0 = nenhuma)  --lead-seq 0|1 (lead sequenciado)  --evolve 0..1  --variant N (variacao inteligente: mesmos acordes, padroes novos)  --mood dark|neutral|bright  --complexity 0..1  --groove 0..1  --humanize 0..1  --follow 0|1 (baixo segue os acordes)  --arrange 0|1 (secoes)  --random 1 (sorteia tudo dentro da vertente)
+//   --breath 0..1 (pausas; 0 = nenhuma)  --lead-seq 0|1 (lead sequenciado)  --preset 0..10 (presets de fabrica)  --evolve 0..1  --variant N (variacao inteligente: mesmos acordes, padroes novos)  --mood dark|neutral|bright  --complexity 0..1  --groove 0..1  --humanize 0..1  --follow 0|1 (baixo segue os acordes)  --arrange 0|1 (secoes)  --random 1 (sorteia tudo dentro da vertente)
 // Exemplo: epinox_gen --key F --scale "Minor" --bpm 132 --bars 8 --density 0.6 --seed 7 --out bass.mid
 #include <cstdio>
 #include <cstdlib>
@@ -11,6 +11,7 @@
 
 #include "epinox/Composition.h"
 #include "epinox/MidiFile.h"
+#include "epinox/Presets.h"
 #include "epinox/Randomize.h"
 
 using namespace epinox;
@@ -30,13 +31,14 @@ int main(int argc, char** argv) {
         gen::GenParams p;
         std::string key = "C", scale = "Minor", out = "epinox.mid";
         double bpm = 128.0;
-        int variantIndex = 0; bool followGiven = false, withLead = true, withArp = true, withChords = true, withPads = true, withDrums = false, randomize = false, leadSeqGiven = false;
+        int variantIndex = 0, presetIndex = -1; bool bpmGiven = false; bool followGiven = false, withLead = true, withArp = true, withChords = true, withPads = true, withDrums = false, randomize = false, leadSeqGiven = false;
         std::string genreName;
         for (int i = 1; i + 1 < argc; i += 2) {
             const std::string k = argv[i], v = argv[i + 1];
             if (k == "--key") key = v;
             else if (k == "--scale") scale = v;
-            else if (k == "--bpm") bpm = std::atof(v.c_str());
+            else if (k == "--bpm") { bpm = std::atof(v.c_str()); bpmGiven = true; }
+            else if (k == "--preset") presetIndex = std::atoi(v.c_str());
             else if (k == "--bars") p.bars = std::atoi(v.c_str());
             else if (k == "--density") p.density = std::atof(v.c_str());
             else if (k == "--variation") p.variation = std::atof(v.c_str());
@@ -97,6 +99,13 @@ int main(int argc, char** argv) {
             p.bars = bars; p.breath = breath; p.groove = groove; p.humanize = humanize; p.mood = mood; p.complexity = complexity;
             std::printf("random: %s %s, density %.2f, variation %.2f, swing %.2f, seed %llu\n", genreName.empty() ? "Techno" : genreName.c_str(),
                         p.scale.def().name.c_str(), p.density, p.variation, p.swing, static_cast<unsigned long long>(p.seed));
+        }
+        if (presetIndex >= 0) {  // preset de fabrica: sobrepoe as opcoes musicais; --bpm explicito vence
+            const auto& f = gen::factoryPreset(presetIndex);
+            p = gen::applyFactoryPreset(p, presetIndex);
+            withDrums = f.drums;
+            if (!bpmGiven) bpm = f.bpm;
+            std::printf("preset %d: %s\n", presetIndex, f.name);
         }
         if (variantIndex > 0) p = gen::smartVariation(p, variantIndex);
         const auto comp = gen::generateComposition(p, bpm, withLead, withArp, withChords, withPads, true, true, withDrums);

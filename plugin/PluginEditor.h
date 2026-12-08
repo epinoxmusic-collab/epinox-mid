@@ -71,9 +71,9 @@ private:
     std::vector<std::vector<Item>> pages_;
 
     // controles das paginas
-    juce::ComboBox moodBox_, arpDirBox_;
+    juce::ComboBox moodBox_, arpDirBox_, presetBox_;
     juce::Slider evolve_, variation_, complexity_, seed_, tension_, octave_, swing_, groove_, humanize_, breath_, arpOcts_;
-    juce::Label moodL_, evolveL_, variationL_, complexityL_, seedL_, tensionL_, octaveL_, swingL_, grooveL_, humanizeL_,
+    juce::Label presetL_, moodL_, evolveL_, variationL_, complexityL_, seedL_, tensionL_, octaveL_, swingL_, grooveL_, humanizeL_,
         breathL_, arpDirL_, arpOctsL_, arrangeNote_, status_, infoL_;
     juce::ToggleButton leadSeqBtn_{"SEQUENCED LEAD"}, bassFollowBtn_{"BASS FOLLOWS CHORDS"}, arrangeBtn_{"ARRANGEMENT"},
         lockBtn_{"LOCK HARMONY"};

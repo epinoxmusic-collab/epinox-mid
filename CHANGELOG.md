@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0 — 2026-12-08
+Presets de fábrica, como o seletor "Preset" do mockup.
+- `Presets.h`: 11 presets com nome (Melodic Techno Cosmos, Dark Warehouse, Peak Time Driver, Hypnotic Minimal, Sunrise Progressive, Deep Midnight, Soulful Groove, Tribal Ritual, Afro Sunset, Uplifting Trance, Cinematic Intro). Cada um define vertente, tonalidade, escala, tamanho, BPM sugerido, densidade, variação, swing, tensão, complexidade, groove, humanize, evolução, clima, arranjo e percussão. A seed, as oitavas e o `BREATH` do usuário são preservados e a harmonia travada é solta.
+- Plugin: seletor `PRESET` na página COMPOSER (o BPM sugerido aparece no rodapé; o plugin segue o BPM do host). CLI: `--preset N` (um `--bpm` explícito vence o do preset).
+- Testes: ~28 milhões de verificações. Nomes únicos, valores válidos, BPM coerente com a vertente, composição gerada e determinística para cada preset. Mutações de propósito (preset sem escala, sem arranjo, sem clima) detectadas (11, 5 e 8 falhas); duas delas só foram pegas depois de o teste passar a conferir todos os campos aplicados. Limpo em ASan/UBSan.
+- Não testado no Ableton: o plugin compila (arquivos do plugin checados localmente; build completo no CI).
+
 ## 0.10.0 — 2026-12-08
 Camada de Percussão do mockup.
 - `Drums.h`: pista `Drums` no **canal MIDI 10** (mapa GM: kick 36, rim 37, snare 38, clap 39, hat fechado 42, hat aberto 46, conga 63/64, shaker 70). Bumbo em todas as batidas; clap nas batidas 2 e 4 (snare no Trance, nada no Tribal/Afro House); hat aberto no contratempo; hats fantasma (ou shaker em House, Deep House e Afro House) por densidade e seed; congas euclidianas em Tribal e Afro House; rim em densidade alta nas demais; virada no último compasso de cada frase, por `variation`. Swing, Groove, Humanize e Evolution valem para a percussão.

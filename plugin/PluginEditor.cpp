@@ -139,6 +139,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     setupLabel(scaleL_, "SCALE");
     setupLabel(barsL_, "LENGTH (BARS)");
     setupLabel(densityL_, "INTENSITY");
+    setupLabel(presetL_, "PRESET");
     setupLabel(moodL_, "MOOD");
     setupLabel(variationL_, "VARIATION");
     setupLabel(evolveL_, "EVOLUTION");
@@ -163,7 +164,19 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
         moodBox_.addItemList({"Dark", "Neutral", "Bright"}, 1);
         arpDirBox_.addItemList({"Up", "Down", "Up/Down", "Random"}, 1);
     }
-    for (auto* c : {&keyBox_, &scaleBox_, &barsBox_, &moodBox_, &arpDirBox_}) addAndMakeVisible(c);
+    for (std::size_t i = 0; i < epinox::gen::factoryPresets().size(); ++i)
+        presetBox_.addItem(epinox::gen::factoryPresets()[i].name, static_cast<int>(i) + 1);
+    presetBox_.setTextWhenNothingSelected("Factory presets...");
+    presetBox_.onChange = [this] {
+        const int idx = presetBox_.getSelectedItemIndex();
+        if (idx < 0) return;
+        proc_.applyFactoryPreset(idx);
+        const auto& f = epinox::gen::factoryPreset(idx);
+        status_.setText(juce::String("Preset: ") + f.name + "  |  BPM sugerido " + juce::String(f.bpm) +
+                            (f.drums ? "  |  percussao ligada (canal 10)" : ""),
+                        juce::dontSendNotification);
+    };
+    for (auto* c : {&keyBox_, &scaleBox_, &barsBox_, &moodBox_, &arpDirBox_, &presetBox_}) addAndMakeVisible(c);
 
     for (auto* s : {&density_, &evolve_, &variation_, &complexity_, &seed_, &tension_, &octave_, &swing_, &groove_, &humanize_,
                     &breath_, &arpOcts_}) {
@@ -238,7 +251,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
         addAndMakeVisible(b);
     }
     pages_ = {
-        {{&moodL_, &moodBox_}, {&complexityL_, &complexity_}, {&variationL_, &variation_}, {&seedL_, &seed_}, {&evolveL_, &evolve_}},
+        {{&presetL_, &presetBox_}, {&moodL_, &moodBox_}, {&complexityL_, &complexity_}, {&variationL_, &variation_}, {&seedL_, &seed_}, {&evolveL_, &evolve_}},
         {{&tensionL_, &tension_}, {&octaveL_, &octave_}, {nullptr, &bassFollowBtn_}, {nullptr, &leadSeqBtn_}, {nullptr, &lockBtn_}},
         {{&swingL_, &swing_}, {&grooveL_, &groove_}, {&humanizeL_, &humanize_}, {&breathL_, &breath_}},
         {{&arpDirL_, &arpDirBox_}, {&arpOctsL_, &arpOcts_}},
@@ -503,8 +516,9 @@ void EpinoxEditor::resized() {
             col = col.withHeight(30).translated(0, (idx / 2) * 34);
             if (it.label) {
                 it.label->setBounds(col.removeFromLeft(100));
-                it.comp->setBounds(it.comp == static_cast<juce::Component*>(&moodBox_) || it.comp == static_cast<juce::Component*>(&arpDirBox_)
-                                       ? col.withWidth(std::min(col.getWidth(), 180))
+                it.comp->setBounds(it.comp == static_cast<juce::Component*>(&moodBox_) || it.comp == static_cast<juce::Component*>(&arpDirBox_) ||
+                                           it.comp == static_cast<juce::Component*>(&presetBox_)
+                                       ? col.withWidth(std::min(col.getWidth(), 220))
                                        : col);
             } else {
                 it.comp->setBounds(it.comp == static_cast<juce::Component*>(&arrangeNote_) ? s.withTrimmedTop(40) : col);

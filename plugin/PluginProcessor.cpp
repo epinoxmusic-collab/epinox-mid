@@ -241,6 +241,27 @@ void EpinoxProcessor::randomizeAll() {
     writeParams(apvts, epinox::gen::randomizeParams(cur, cur.genre, rng), true);  // breath e oitavas ficam como estao
 }
 
+// PRESET de fabrica: aplica vertente, tonalidade, escala, tamanho, clima e todos os controles do preset.
+void EpinoxProcessor::applyFactoryPreset(int index) {
+    const auto& f = epinox::gen::factoryPreset(index);
+    const auto p = epinox::gen::applyFactoryPreset(currentParams(), index);
+    setPlain(apvts, id::genre, static_cast<float>(static_cast<int>(p.genre)));
+    writeParams(apvts, p, false);  // tonalidade e seed ficam; a tonalidade do preset e gravada abaixo
+    setPlain(apvts, id::key, static_cast<float>(p.scale.root()));
+    int barsIdx = 0;
+    for (int i = 0; i < 7; ++i) if (kBarOptions[i] == p.bars) barsIdx = i;
+    setPlain(apvts, id::bars, static_cast<float>(barsIdx));
+    setPlain(apvts, id::tension, static_cast<float>(p.tension));
+    setPlain(apvts, id::mood, static_cast<float>(static_cast<int>(p.mood)));
+    setPlain(apvts, id::complexity, static_cast<float>(p.complexity));
+    setPlain(apvts, id::groove, static_cast<float>(p.groove));
+    setPlain(apvts, id::humanize, static_cast<float>(p.humanize));
+    setPlain(apvts, id::evolve, static_cast<float>(p.evolve));
+    setPlain(apvts, id::arrange, p.arrange ? 1.0f : 0.0f);
+    setPlain(apvts, id::lockHarmony, 0.0f);
+    setPlain(apvts, id::drumsOn, f.drums ? 1.0f : 0.0f);
+}
+
 void EpinoxProcessor::selectGenre(int genreIndex) {
     const auto g = static_cast<epinox::gen::Genre>(juce::jlimit(0, epinox::gen::kGenreCount - 1, genreIndex));
     setPlain(apvts, id::genre, static_cast<float>(static_cast<int>(g)));
