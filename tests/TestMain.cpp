@@ -1402,7 +1402,12 @@ static void testDrums() {
 static void testPresets() {
     using namespace epinox;
     const auto& table = gen::factoryPresets();
-    CHECK(table.size() >= 10);
+    CHECK(table.size() == 41);
+    {  // todas as vertentes tem presets (pelo menos 3 cada)
+        int perGenre[gen::kGenreCount] = {};
+        for (const auto& f : table) ++perGenre[static_cast<int>(f.genre)];
+        for (int c : perGenre) CHECK(c >= 3);
+    }
     std::set<std::string> names;
     bool anyNoDrums = false, anyDrums = false;
     for (std::size_t i = 0; i < table.size(); ++i) {
@@ -1430,6 +1435,14 @@ static void testPresets() {
         CHECK(midi::toSmf(c) == midi::toSmf(gen::generateComposition(p, f.bpm, true, true, true, true, true, true, f.drums)));
     }
     CHECK(anyDrums && anyNoDrums);
+    {  // nenhum preset gera a mesma composicao que outro (mesma seed de base)
+        std::set<std::vector<std::uint8_t>> seen;
+        for (std::size_t i = 0; i < table.size(); ++i) {
+            gen::GenParams base; base.seed = 7;
+            const auto p = gen::applyFactoryPreset(base, static_cast<int>(i));
+            CHECK(seen.insert(midi::toSmf(gen::generateComposition(p, table[i].bpm, true, true, true, true, true, true, table[i].drums))).second);
+        }
+    }
     // indices fora da faixa sao limitados
     CHECK(std::string(gen::factoryPreset(-5).name) == table.front().name);
     CHECK(std::string(gen::factoryPreset(999).name) == table.back().name);

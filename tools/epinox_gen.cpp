@@ -1,7 +1,7 @@
 // epinox_gen: gera Bass, Sub Bass, Lead, Arp, Chords e Pads e grava um .mid. Util para testar o core sem DAW.
 // Opcoes extras: --arp-dir up|down|updown|random  --arp-octaves 1..3  --lead 0|1  --arp 0|1  --chords 0|1  --pads 0|1  --drums 0|1 (percussao, canal 10)  --tension 0..1
 // Vertentes: --genre "Techno|Melodic Techno|Progressive House|House|Deep House|Tribal|Afro House|Minimal|Trance"
-//   --breath 0..1 (pausas; 0 = nenhuma)  --lead-seq 0|1 (lead sequenciado)  --preset 0..10 (presets de fabrica)  --evolve 0..1  --variant N (variacao inteligente: mesmos acordes, padroes novos)  --mood dark|neutral|bright  --complexity 0..1  --groove 0..1  --humanize 0..1  --follow 0|1 (baixo segue os acordes)  --arrange 0|1 (secoes)  --random 1 (sorteia tudo dentro da vertente)
+//   --breath 0..1 (pausas; 0 = nenhuma)  --lead-seq 0|1 (lead sequenciado)  --preset 0..40 (presets de fabrica)  --evolve 0..1  --variant N (variacao inteligente: mesmos acordes, padroes novos)  --mood dark|neutral|bright  --complexity 0..1  --groove 0..1  --humanize 0..1  --follow 0|1 (baixo segue os acordes)  --arrange 0|1 (secoes)  --random 1 (sorteia tudo dentro da vertente)
 // Exemplo: epinox_gen --key F --scale "Minor" --bpm 132 --bars 8 --density 0.6 --seed 7 --out bass.mid
 #include <cstdio>
 #include <cstdlib>

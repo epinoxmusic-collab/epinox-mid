@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.12.0 — 2026-12-08
+Presets de fábrica: lote 2, mais 30 (total 41).
+- Techno: Industrial Pulse, Rave Bunker, Rolling Tunnel, Acid Rain, Berlin Basement.
+- Melodic Techno: Afterglow, Northern Lights, Crystal Horizon, Midnight Drive.
+- Progressive House: Sunset Boulevard, Deep Forest, Horizon Line.
+- House: Chicago Classic, Piano House, Funky Disco.
+- Deep House: Late Night Lounge, Velvet Room, Ocean Drive.
+- Tribal: Jungle Drums, Shaman Dance, Desert Caravan.
+- Afro House: Savanna Sunrise, Kalimba Dreams, Nile Echoes.
+- Minimal: Click and Cut, Micro Groove, Tech Minimal Loop.
+- Trance: Euphoria, Neon Skyline, Psy Odyssey.
+- Todos com BPM sugerido dentro da faixa da vertente, tamanho de 8 a 32 compassos, percussão ligada, arranjo por seções nos de 16 compassos ou mais (e em Rave Bunker). `--preset` do CLI agora vai de 0 a 40; o seletor `PRESET` do plugin lista todos.
+- Testes: cada vertente tem pelo menos 3 presets, nomes únicos, valores válidos, e nenhum preset gera a mesma composição que outro. Mutações de propósito (BPM fora da vertente, nome repetido) detectadas. Suíte com 28 milhões de verificações, limpa em ASan/UBSan.
+- Não testado no Ableton: o lote só muda dados (a mesma interface da v0.11.0).
+
 ## 0.11.0 — 2026-12-08
 Presets de fábrica, como o seletor "Preset" do mockup.
 - `Presets.h`: 11 presets com nome (Melodic Techno Cosmos, Dark Warehouse, Peak Time Driver, Hypnotic Minimal, Sunrise Progressive, Deep Midnight, Soulful Groove, Tribal Ritual, Afro Sunset, Uplifting Trance, Cinematic Intro). Cada um define vertente, tonalidade, escala, tamanho, BPM sugerido, densidade, variação, swing, tensão, complexidade, groove, humanize, evolução, clima, arranjo e percussão. A seed, as oitavas e o `BREATH` do usuário são preservados e a harmonia travada é solta.
