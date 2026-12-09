@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.15.0 — 2026-12-09
+Presets de fábrica: lote 4, mais 30 (total 101). Build e instalador para Windows e Mac (CI: `windows` e `macos`).
+- Techno: Iron Cathedral, Pressure Drop, Warehouse 303, Black Lotus.
+- Melodic Techno: Glass Horizon, Ghost Signal, Velvet Dawn, Echo Chamber.
+- Progressive House: Coastal Drive, Amber Sky, Twilight Express.
+- House: Disco Elevator, Basement Soul, Piano Fever.
+- Deep House: Midnight Velvet, Harbor Lights, Slow Burn.
+- Tribal: Obsidian Ritual, Sahara Pulse, War Dance.
+- Afro House: Accra Nights, Zulu Sunrise, Kora Dreams.
+- Minimal: Clockwork, Static Bloom, Cold Circuit.
+- Trance: Aurora Gate, Crystal Pulse, Hyperdrive, Silver Rain.
+- Todos com BPM sugerido na faixa da vertente. `--preset` do CLI vai de 0 a 100.
+- Testes: 101 nomes únicos, valores válidos, nenhum preset gera a mesma composição que outro. Mutações de propósito (BPM fora da vertente, nome repetido) detectadas. Suíte com 28 milhões de verificações, limpa em ASan/UBSan.
+- Só dados: a interface e o plugin são os da v0.14.0.
+- Roteiro da interface (mockup): como esta versão usou o número 0.15.0, os blocos da interface passam a ser v0.16.0 (janela 16:9, menu em português, abas de seção), v0.17.0 (cabeçalho e barra superior), v0.18.0 (piano roll), v0.19.0 (camadas), v0.20.0 (efeitos globais e páginas), v0.21.0 (rodapé) e v1.0.0 (acabamento).
+
 ## 0.14.0 — 2026-12-08
 Presets de fábrica: lote 3, mais 30 (total 71). Build e instalador para Windows e Mac (CI: `windows` e `macos`).
 - Techno: Concrete Jungle, Strobe Tunnel, Hard Groove, Dystopia.

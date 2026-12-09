@@ -5,7 +5,7 @@ Plugin VST3 (JUCE, C++20) para Ableton Live 12, com um core de teoria musical in
 
 **EPINOX MUSIC TECHNOLOGY** — Technology with purpose. Music without limits.
 
-## Estado (v0.14.0)
+## Estado (v0.15.0)
 | Fase | Módulo | Estado |
 |---|---|---|
 | 1 | MIDI Core (notas, pistas, export SMF) | feito, testado |
@@ -21,7 +21,7 @@ Plugin VST3 (JUCE, C++20) para Ableton Live 12, com um core de teoria musical in
 | 6 | Mood e Complexity (ajustam tensão e variação; Mood também orienta o Randomize) | feito (core), testado |
 | 6 | Smart Variation (mesmos acordes, padrões novos) e Pattern Evolution (dinâmica por frase, viradas de oitava) | feito (core), testado |
 | 7 | Percussão (kick, clap, hats, congas por vertente; canal 10) | feito (core), testado |
-| 7 | 71 presets de fábrica com nome (lotes de 11, 30 e 30) (seletor `PRESET`, `--preset N`) | feito (core), testado |
+| 7 | 101 presets de fábrica com nome (lotes de 11, 30, 30 e 30) (seletor `PRESET`, `--preset N`) | feito (core), testado |
 | 7 | Teste de estresse (2.500 combinações), agendamento do loop testado, roteiro de teste no Ableton (`docs/TESTE-ABLETON.md`) | feito (core), testado |
 | 7 | Validação final no Ableton | pendente (depende do usuário) |
 
