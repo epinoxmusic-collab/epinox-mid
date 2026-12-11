@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.16.0 — 2026-12-11
+Interface, passo 1 de 7 rumo ao mockup (`docs/ui-mockup.png`). Build e instalador para Windows e Mac (CI: `windows` e `macos`). O núcleo musical não mudou.
+- Janela 16:9 redimensionável (1280x720 por padrão, de 960x540 a 1920x1080, proporção travada).
+- Menu lateral com 7 itens em português: Composer, Progressão, Arpejos, Percussão, Estrutura, FX & Atmosfera, Exportar. Percussão agrupa Swing, Groove, Humanizar e Respiro. FX & Atmosfera ainda é só um aviso (os efeitos chegam na v0.20.0).
+- Abas de seção (Tudo, Intro, Build, Drop...) sempre visíveis, também com o arranjo desligado (então só dão zoom no trecho).
+- Botão GERAR (antes GENERATE, com pouco contraste): verde sólido com texto preto.
+- Rótulos principais em português; textos em UTF-8 (`/utf-8` no MSVC).
+- Ferramenta de desenvolvimento `EpinoxUiSnapshot`: o CI renderiza o editor sem janela e anexa um PNG de cada página (artefatos `epinox-ui-windows` e `epinox-ui-mac`).
+- Não testado no Ableton: o layout só foi conferido pelas capturas do CI.
+
 ## 0.15.0 — 2026-12-09
 Presets de fábrica: lote 4, mais 30 (total 101). Build e instalador para Windows e Mac (CI: `windows` e `macos`).
 - Techno: Iron Cathedral, Pressure Drop, Warehouse 303, Black Lotus.

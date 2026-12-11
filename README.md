@@ -5,7 +5,7 @@ Plugin VST3 (JUCE, C++20) para Ableton Live 12, com um core de teoria musical in
 
 **EPINOX MUSIC TECHNOLOGY** — Technology with purpose. Music without limits.
 
-## Estado (v0.15.0)
+## Estado (v0.16.0)
 | Fase | Módulo | Estado |
 |---|---|---|
 | 1 | MIDI Core (notas, pistas, export SMF) | feito, testado |

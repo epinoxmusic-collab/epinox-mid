@@ -35,6 +35,11 @@ target_compile_definitions(EpinoxMidi PUBLIC
   JUCE_USE_CURL=0
   JUCE_VST3_CAN_REPLACE_VST2=0)
 
+# textos em UTF-8 (portugues com acentos) tambem no MSVC
+if(MSVC)
+  target_compile_options(EpinoxMidi PUBLIC /utf-8)
+endif()
+
 target_link_libraries(EpinoxMidi
   PRIVATE
     epinox_core
@@ -42,3 +47,9 @@ target_link_libraries(EpinoxMidi
   PUBLIC
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags)
+
+# Ferramenta de desenvolvimento: renderiza o editor sem janela e grava PNGs (usada no CI para conferir o layout).
+juce_add_console_app(EpinoxUiSnapshot PRODUCT_NAME "EpinoxUiSnapshot")
+target_sources(EpinoxUiSnapshot PRIVATE UiSnapshot.cpp)
+target_compile_definitions(EpinoxUiSnapshot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(EpinoxUiSnapshot PRIVATE EpinoxMidi epinox_core juce::juce_audio_utils juce::juce_recommended_config_flags)

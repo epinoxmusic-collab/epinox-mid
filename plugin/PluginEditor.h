@@ -42,6 +42,7 @@ public:
     ~EpinoxEditor() override;
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void selectPage(int page);  // usado pelo menu lateral e pela ferramenta de captura de tela
 
 private:
     class Look;
@@ -61,12 +62,12 @@ private:
 
     // barra superior
     juce::ComboBox genreBox_, keyBox_, scaleBox_, barsBox_;
-    juce::TextButton genrePrev_{"<"}, genreNext_{">"}, generateBtn_{"GENERATE"};
+    juce::TextButton genrePrev_{"<"}, genreNext_{">"}, generateBtn_{"GERAR"};
     juce::Slider density_;
     juce::Label genreL_, keyL_, scaleL_, barsL_, densityL_;
 
     // menu lateral (paginas da faixa de controles)
-    std::array<juce::TextButton, 5> pageBtns_;
+    std::array<juce::TextButton, 7> pageBtns_;
     int page_ = 0;
     std::vector<std::vector<Item>> pages_;
 
@@ -74,7 +75,7 @@ private:
     juce::ComboBox moodBox_, arpDirBox_, presetBox_;
     juce::Slider evolve_, variation_, complexity_, seed_, tension_, octave_, swing_, groove_, humanize_, breath_, arpOcts_;
     juce::Label presetL_, moodL_, evolveL_, variationL_, complexityL_, seedL_, tensionL_, octaveL_, swingL_, grooveL_, humanizeL_,
-        breathL_, arpDirL_, arpOctsL_, arrangeNote_, status_, infoL_;
+        breathL_, arpDirL_, arpOctsL_, arrangeNote_, fxNote_, exportNote_, status_, infoL_;
     juce::ToggleButton leadSeqBtn_{"SEQUENCED LEAD"}, bassFollowBtn_{"BASS FOLLOWS CHORDS"}, arrangeBtn_{"ARRANGEMENT"},
         lockBtn_{"LOCK HARMONY"};
 
@@ -85,10 +86,10 @@ private:
     // abas de secao sobre o piano roll
     std::vector<std::unique_ptr<juce::TextButton>> sectionBtns_;
     int sectionBars_ = -1;
-    bool sectionArrange_ = false;
     int sectionSelected_ = 0;
 
-    juce::TextButton randomizeBtn_{"RANDOMIZE"}, variationBtn_{"VARIATION"}, exportBtn_{"EXPORT MIDI"};
+    juce::TextButton randomizeBtn_{"SORTEAR"}, variationBtn_{"VARIACAO"}, exportBtn_{"EXPORTAR MIDI"};
+    juce::ComponentBoundsConstrainer constrainer_;
     DragHandle drag_;
     PianoRollView roll_;
 

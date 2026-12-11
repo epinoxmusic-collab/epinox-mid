@@ -12,7 +12,7 @@
 [Setup]
 AppId={{B7E1A3C2-5D4F-4E8A-9C61-0E91A0000002}
 AppName=EPINOX MIDI
-AppVersion=0.15.0
+AppVersion=0.16.0
 AppPublisher=Epinox Music
 DefaultDirName={commoncf64}\VST3
 DisableDirPage=yes

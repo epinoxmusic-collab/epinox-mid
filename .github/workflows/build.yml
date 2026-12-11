@@ -30,6 +30,15 @@ jobs:
           export MSYS_NO_PATHCONV=1
           export MSYS2_ARG_CONV_EXCL="*"
           "$ISCC" /DBuildDir=build-plugin /DConfig=Release EpinoxMidi.iss
+      - name: Capturas da interface (PNG)
+        run: |
+          cmake --build build-plugin --config Release --target EpinoxUiSnapshot --parallel
+          SNAP=$(find build-plugin -name "EpinoxUiSnapshot.exe" | head -1)
+          "$SNAP" ui-snapshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: epinox-ui-windows
+          path: ui-snapshots
       - uses: actions/upload-artifact@v4
         with:
           name: epinox-midi-vst3
@@ -70,6 +79,15 @@ jobs:
             installer-out/EpinoxMidi-Mac.pkg
           ditto -c -k --keepParent "$BUNDLE" installer-out/EpinoxMidi-Mac-VST3.zip
           pkgutil --payload-files installer-out/EpinoxMidi-Mac.pkg | head -5
+      - name: Capturas da interface (PNG)
+        run: |
+          cmake --build build-plugin --target EpinoxUiSnapshot --parallel
+          SNAP=$(find build-plugin -type f -name EpinoxUiSnapshot -perm +111 | head -1)
+          "$SNAP" ui-snapshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: epinox-ui-mac
+          path: ui-snapshots
       - uses: actions/upload-artifact@v4
         with:
           name: epinox-midi-mac
