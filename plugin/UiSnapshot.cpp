@@ -21,7 +21,7 @@ int main(int argc, char** argv) {
     juce::ScopedJuceInitialiser_GUI gui;
     const auto outDir = juce::File::getCurrentWorkingDirectory().getChildFile(argc > 1 ? argv[1] : "ui-snapshots");
     outDir.createDirectory();
-    const int width = argc > 2 ? juce::jlimit(960, 1920, juce::String(argv[2]).getIntValue()) : 1280;
+    const int width = argc > 2 ? juce::jlimit(960, 1920, juce::String(argv[2]).getIntValue()) : 1440;
 
     EpinoxProcessor proc;
     std::unique_ptr<juce::AudioProcessorEditor> base(proc.createEditor());

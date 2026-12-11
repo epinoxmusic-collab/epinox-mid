@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.17.0 — 2026-12-11
+Interface completa no layout do mockup (`docs/ui-mockup.png`), numa só entrega. A geração musical e os presets não mudaram. Build e instalador para Windows e Mac (CI: `windows` e `macos`). O mockup mostra "v1.0.0": esta entrega é a **v0.17.0**.
+- A interface inteira é desenhada nas proporções do mockup (1672x941) e escala com a janela (16:9, padrão 1440x810, de 960x540 a 1920x1080).
+- Cabeçalho com a arte espacial do mockup (recorte embutido no plugin), logo EPINOX MIDI e "COMPOSE · CREATE · INSPIRE"; o número da versão aparece sobre a arte e no rodapé.
+- Barra superior: PRESET (estrela, nome, setas anterior/próximo), TONALIDADE, ESCALA, botão GERAR redondo com play, DURAÇÃO (m:ss calculado com o BPM do host) e INTENSIDADE com porcentagem, slider e medidor.
+- Menu lateral com ícones: Composer, Progressão, Arpejos, Percussão, Estrutura, FX & Atmosfera, Exportar. Cada item mostra seus controles na faixa abaixo do piano roll.
+- Piano roll: teclado à esquerda, régua de tempo em m:ss, grade, notas coloridas por camada, faixa de percussão e playhead (posição do host). Abas de seção sempre visíveis.
+- Painel CAMADAS: bolinha liga/desliga, nome, slider de nível e knob de pan para as 7 camadas.
+- EFEITOS GLOBAIS: knobs Reverb, Delay, Chorus e Filter.
+- Rodapé: ESTILO DE COMPOSIÇÃO (arte e descrição por vertente, com setas e lista), visualizador da atividade da composição, EXPORTAR MIDI e INSPIRAÇÃO INFINITA (sorteia tonalidade, escala e controles). VARIAÇÃO e o botão de arrastar o .mid ficam na faixa de parâmetros.
+- Novos parâmetros (salvos no projeto): nível (CC7) e pan (CC10) por camada, no canal da camada; Reverb CC91, Delay CC94, Chorus CC93 e Filter CC74 em todos os canais. Só são enviados quando o valor muda. O que cada instrumento faz com esses CCs depende dele; o plugin não gera áudio.
+- Sem estes CCs, nada muda na geração: os novos parâmetros não regeneram a composição.
+- Não testado no Ableton: o layout só foi verificado pela compilação no CI.
+
 ## 0.16.0 — 2026-12-11
 Interface, passo 1 de 7 rumo ao mockup (`docs/ui-mockup.png`). Build e instalador para Windows e Mac (CI: `windows` e `macos`). O núcleo musical não mudou.
 - Janela 16:9 redimensionável (1280x720 por padrão, de 960x540 a 1920x1080, proporção travada).

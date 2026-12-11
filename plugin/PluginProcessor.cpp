@@ -123,6 +123,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout EpinoxProcessor::createLayou
                                                      NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.0f));
     layout.add(std::make_unique<AudioParameterBool>(ParameterID{id::bassFollow, 1}, "Bass Follows Chords", false));
     layout.add(std::make_unique<AudioParameterBool>(ParameterID{id::arrange, 1}, "Arrangement", false));
+    for (const auto& l : kLayerDefs) {
+        layout.add(std::make_unique<AudioParameterFloat>(ParameterID{l.level, 1}, String("Level ") + l.level,
+                                                         NormalisableRange<float>(0.0f, 1.0f, 0.01f), kLevelDefault));
+        layout.add(std::make_unique<AudioParameterFloat>(ParameterID{l.pan, 1}, String("Pan ") + l.pan,
+                                                         NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.5f));
+    }
+    for (const auto& f : kFxDefs)
+        layout.add(std::make_unique<AudioParameterFloat>(ParameterID{f.id, 1}, f.id,
+                                                         NormalisableRange<float>(0.0f, 1.0f, 0.01f), f.def));
     return layout;
 }
 
@@ -130,6 +139,16 @@ EpinoxProcessor::EpinoxProcessor()
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
       apvts(*this, nullptr, "EPINOX_MIDI_STATE", createLayout()) {
     watcher_ = std::make_unique<ParamWatcher>(*this);
+    for (std::size_t i = 0; i < 7; ++i) {
+        ccParams_[i] = apvts.getRawParameterValue(kLayerDefs[i].level);
+        ccParams_[7 + i] = apvts.getRawParameterValue(kLayerDefs[i].pan);
+        lastCc_[i] = juce::roundToInt(kLevelDefault * 127.0f);
+        lastCc_[7 + i] = juce::roundToInt(0.5f * 127.0f);
+    }
+    for (std::size_t i = 0; i < 4; ++i) {
+        ccParams_[14 + i] = apvts.getRawParameterValue(kFxDefs[i].id);
+        lastCc_[14 + i] = juce::roundToInt(kFxDefs[i].def * 127.0f);
+    }
     regenerate();
     startTimerHz(20);
 }
@@ -307,10 +326,27 @@ bool EpinoxProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const {
     return out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::mono();
 }
 
+// Nivel (CC7) e pan (CC10) por camada e efeitos globais (CC91/94/93/74 em todas as camadas): so quando o valor muda.
+void EpinoxProcessor::sendControllerChanges(juce::MidiBuffer& midi) {
+    for (std::size_t i = 0; i < 18; ++i) {
+        const int v = juce::jlimit(0, 127, juce::roundToInt(ccParams_[i]->load() * 127.0f));
+        if (v == lastCc_[i]) continue;
+        lastCc_[i] = v;
+        if (i < 14) {
+            const auto& l = kLayerDefs[i % 7];
+            midi.addEvent(juce::MidiMessage::controllerEvent(l.channel + 1, i < 7 ? 7 : 10, v), 0);
+        } else {
+            for (const auto& l : kLayerDefs) midi.addEvent(juce::MidiMessage::controllerEvent(l.channel + 1, kFxDefs[i - 14].cc, v), 0);
+        }
+    }
+}
+
 void EpinoxProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) {
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();   // o plugin nao gera audio
     midi.clear();     // e um gerador: nao repassa a entrada
+    sendControllerChanges(midi);
+    lastBlockMs_ = juce::Time::getMillisecondCounter();
 
     const int numSamples = buffer.getNumSamples();
     auto releaseAll = [this, &midi]() {
@@ -332,6 +368,7 @@ void EpinoxProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
         }
     }
     if (bpm > 0.0) lastBpm_ = bpm; else bpm = lastBpm_.load();
+    playPpq_ = playing ? ppq : -1.0;
 
     if (!playing) {
         if (wasPlaying_) releaseAll();

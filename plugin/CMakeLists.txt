@@ -24,6 +24,9 @@ juce_add_plugin(EpinoxMidi
   COPY_PLUGIN_AFTER_BUILD FALSE
   VST3_CATEGORIES Instrument Synth)
 
+# arte do cabecalho (recorte do mockup) embutida no plugin
+juce_add_binary_data(EpinoxAssets SOURCES assets/header.jpg)
+
 target_sources(EpinoxMidi PRIVATE
   PluginProcessor.cpp
   PluginProcessor.h
@@ -43,6 +46,7 @@ endif()
 target_link_libraries(EpinoxMidi
   PRIVATE
     epinox_core
+    EpinoxAssets
     juce::juce_audio_utils
   PUBLIC
     juce::juce_recommended_config_flags

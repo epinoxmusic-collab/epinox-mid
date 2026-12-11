@@ -8,32 +8,35 @@ Em *Settings > Plug-ins* (Mac: *Preferences > Plug-ins*), ative os VST3 de siste
 Use um projeto **novo** (um projeto antigo pode restaurar o estado salvo de uma versão velha).
 
 ## 1. Carregar e interface
-1. Crie uma faixa MIDI, coloque o `EPINOX MIDI` como instrumento. A janela deve abrir inteira (1100×740), sem cortes.
-2. Confira: cabeçalho neon, barra superior (preset com setas, KEY, SCALE, GENERATE, LENGTH, INTENSITY), menu lateral à esquerda, abas de seção, piano roll, painel LAYERS à direita, faixa de controles, rodapé.
-3. Em um projeto novo, `CHORDS`, `PADS`, `LEAD` e `ARP` devem estar ligados, e o piano roll deve ter 6 cores.
-4. Clique em cada botão do menu lateral (COMPOSER, HARMONY, RHYTHM, ARP, STRUCTURE): os controles da faixa inferior devem trocar.
+1. Crie uma faixa MIDI, coloque o `EPINOX MIDI` como instrumento. A janela deve abrir inteira (1440×810, 16:9), sem cortes; arraste o canto inferior direito para redimensionar (a proporção fica travada).
+2. Compare com `docs/ui-mockup.png`: arte espacial no cabeçalho com o logo, barra superior (PRESET com setas, TONALIDADE, ESCALA, GERAR redondo, DURAÇÃO, INTENSIDADE com medidor), menu lateral com ícones, abas de seção, piano roll com teclado e régua de tempo, painel CAMADAS (slider + knob), EFEITOS GLOBAIS (Reverb, Delay, Chorus, Filter), rodapé (ESTILO DE COMPOSIÇÃO, visualizador, EXPORTAR MIDI, INSPIRAÇÃO INFINITA). O número da versão (v0.17.0) aparece sobre a arte e no rodapé.
+3. Em um projeto novo, as camadas Melodia Principal, Acordes, Baixo, Sub, Arpejo e Pads devem estar ligadas (Percussão desligada), e o piano roll deve ter notas de várias cores.
+4. Clique em cada item do menu lateral (Composer, Progressão, Arpejos, Percussão, Estrutura, FX & Atmosfera, Exportar): os controles da faixa abaixo do piano roll devem trocar.
+5. Redimensione a janela: tudo escala junto, sem sobreposição. Tire uma captura de tela se algo estiver torto.
+6. Com o transporte tocando, o playhead (linha verde) deve andar no piano roll; a régua mostra o tempo em m:ss.
+7. CAMADAS: o slider de cada linha é o nível (CC7) e o knob é o pan (CC10); EFEITOS GLOBAIS enviam CC91 (Reverb), CC94 (Delay), CC93 (Chorus) e CC74 (Filter). Para ver o efeito, ponha um instrumento que responda a CC (ou um *Expression Control*/*CC Control* do Max for Live) na faixa que recebe o MIDI.
 
 ## 2. Gerar e tocar (teste 1 pendente: MIDI From por canal)
 1. Toque o transporte. O plugin emite MIDI sincronizado ao playhead, em loop pelo número de compassos.
 2. Crie 6 faixas de instrumento e, em cada uma, escolha em *MIDI From*: a faixa do EPINOX MIDI e o canal: 1 Bass, 2 Sub, 3 Lead, 4 Arp, 5 Chords, 6 Pads (e 10 para a Percussão, se ligar `Drums` no painel LAYERS; use um Drum Rack). Cada faixa deve tocar só a sua linha.
 3. Deixe 4 ou 8 compassos em loop por 1 minuto. Não deve haver nota presa nem falha na volta do loop (a primeira nota da volta toca inteira).
-4. Mexa em DENSITY, TENSION e outros sliders **durante** a reprodução: não deve ficar nota presa.
+4. Mexa em INTENSIDADE, TENSÃO e outros sliders **durante** a reprodução: não deve ficar nota presa.
 5. Pare o transporte: todas as notas devem soltar.
 
 ## 3. Exportar (teste 2 pendente: arrastar o .mid)
-1. `EXPORT MIDI` grava em `Documentos\Epinox`. Abra o arquivo: deve ter 6 trilhas além da de tempo.
-2. Arraste o botão `DRAG MIDI TO A TRACK` para uma faixa MIDI: deve criar um clip.
+1. `EXPORTAR MIDI` grava em `Documentos\Epinox`. Abra o arquivo: deve ter 6 trilhas além da de tempo.
+2. Arraste o botão `ARRASTE O MIDI PARA UMA PISTA` para uma faixa MIDI: deve criar um clip.
 
 ## 4. Recursos
-- Vertente: troque pelo seletor e pelas setas; o preset aplica BPM sugerido, escala e densidade.
-- `PRESET` (página COMPOSER): escolha alguns dos 101 presets de fábrica (pelo menos um de cada vertente); a vertente, a tonalidade, a escala, o tamanho e os controles mudam, e o rodapé mostra o BPM sugerido (ajuste o BPM do Ableton). Presets com percussão ligam a camada Drums.
-- `RANDOMIZE` muda tonalidade, escala e controles dentro da vertente; `GENERATE` muda só a seed.
-- `VARIATION`: mantém os acordes e muda os padrões. `LOCK HARMONY` (página HARMONY) trava a progressão.
-- `EVOLUTION`: o volume cresce a cada frase de 4 compassos, com viradas de oitava no fim.
-- `GROOVE` e `HUMANIZE`: acentos e microtiming, sem criar pausas.
-- STRUCTURE > `ARRANGEMENT` com 16 ou 32 compassos: aparecem as abas Intro, Build, Drop, Break, Outro. Clicar numa aba mostra só a seção.
-- LAYERS: ligue e desligue as 6 pistas.
-- `BREATH` em 0 não pode gerar nenhuma pausa; só acima de 0.
+- Vertente: troque no rodapé (ESTILO DE COMPOSIÇÃO) pelo nome ou pelas setas; o preset aplica BPM sugerido, escala e densidade.
+- `PRESET` (barra superior; setas passam de um preset para o outro): escolha alguns dos 101 presets de fábrica (pelo menos um de cada vertente); a vertente, a tonalidade, a escala, o tamanho e os controles mudam, e o rodapé mostra o BPM sugerido (ajuste o BPM do Ableton). Presets com percussão ligam a camada Drums.
+- `INSPIRAÇÃO INFINITA` (rodapé) muda tonalidade, escala e controles dentro da vertente; `GERAR` muda só a seed.
+- `VARIAÇÃO` (faixa de parâmetros): mantém os acordes e muda os padrões. `TRAVAR HARMONIA` (Progressão) trava a progressão.
+- `EVOLUÇÃO`: o volume cresce a cada frase de 4 compassos, com viradas de oitava no fim.
+- `GROOVE` e `HUMANIZAR` (Percussão): acentos e microtiming, sem criar pausas.
+- Estrutura > `ARRANJO POR SEÇÕES` com 16 ou 32 compassos: aparecem as abas Intro, Build, Drop, Break, Outro. Clicar numa aba mostra só a seção.
+- CAMADAS: ligue e desligue as 7 pistas.
+- `RESPIRO` (Percussão) em 0 não pode gerar nenhuma pausa; só acima de 0.
 - Salve o projeto, feche e reabra: os controles devem voltar como estavam.
 
 ## O que anotar se algo falhar

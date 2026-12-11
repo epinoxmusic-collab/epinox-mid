@@ -9,13 +9,29 @@
 
 #include "PluginProcessor.h"
 
-// Piano roll multipista. setView(inicio, fim) em beats mostra so uma secao; (0, 0) mostra tudo.
+// Botao desenhado por uma funcao (icones, setas, botoes de painel). O painter recebe o botao e o estado do mouse.
+class PaintButton final : public juce::Button {
+public:
+    using Painter = std::function<void(juce::Graphics&, juce::Rectangle<float>, bool over, bool down, bool on)>;
+    explicit PaintButton(const juce::String& name = {}) : juce::Button(name) {}
+    void setPainter(Painter p) { painter_ = std::move(p); }
+
+private:
+    void paintButton(juce::Graphics& g, bool over, bool down) override {
+        if (painter_) painter_(g, getLocalBounds().toFloat(), over, down, getToggleState());
+    }
+    Painter painter_;
+};
+
+// Piano roll multipista: teclado a esquerda, regua de tempo (m:ss), grade, notas por camada, faixa de percussao e playhead.
+// setView(inicio, fim) em beats mostra so uma secao; (0, 0) mostra tudo.
 class PianoRollView final : public juce::Component, private juce::Timer {
 public:
     explicit PianoRollView(EpinoxProcessor& p);
     ~PianoRollView() override { stopTimer(); }
     void paint(juce::Graphics& g) override;
     void setView(double startBeat, double endBeat) { viewStart_ = startBeat; viewEnd_ = endBeat; repaint(); }
+    void setUiScale(float s) { scale_ = s; repaint(); }
 
 private:
     void timerCallback() override;
@@ -23,6 +39,8 @@ private:
     epinox::midi::Composition comp_;
     int seenGeneration_ = -1;
     double viewStart_ = 0.0, viewEnd_ = 0.0;
+    double playhead_ = -1.0;  // beats dentro do loop, ou -1
+    float scale_ = 1.0f;
 };
 
 // Arraste para uma faixa MIDI do Ableton: cria o clip a partir do .mid.
@@ -31,9 +49,11 @@ public:
     explicit DragHandle(std::function<juce::File()> provider) : provider_(std::move(provider)) {}
     void paint(juce::Graphics& g) override;
     void mouseDrag(const juce::MouseEvent& e) override;
+    void setUiScale(float s) { scale_ = s; repaint(); }
 
 private:
     std::function<juce::File()> provider_;
+    float scale_ = 1.0f;
 };
 
 class EpinoxEditor final : public juce::AudioProcessorEditor, private juce::Timer {
@@ -46,56 +66,65 @@ public:
 
 private:
     class Look;
-    struct Item {  // uma linha da faixa de controles: rotulo opcional + componente
-        juce::Label* label;
+    struct Item {  // um controle da faixa de parametros: rotulo + componente
+        juce::String label;
         juce::Component* comp;
     };
 
-    void timerCallback() override;  // sincroniza vertente com o parametro e as abas de secao com bars/arrange
+    void timerCallback() override;  // sincroniza vertente, abas de secao, duracao e visualizadores
     void showPage(int page);
     void rebuildSections();
     void selectSection(int index);
+    void updateActivity();
     juce::File tempMidiFile() const;
+    juce::Rectangle<int> R(float x, float y, float w, float h) const;  // coordenadas do mockup (1672x941) -> pixels
 
     EpinoxProcessor& proc_;
     std::unique_ptr<Look> look_;
+    juce::Image header_;
+    float s_ = 1.0f;  // pixels por unidade do mockup
+    juce::ComponentBoundsConstrainer constrainer_;
 
     // barra superior
-    juce::ComboBox genreBox_, keyBox_, scaleBox_, barsBox_;
-    juce::TextButton genrePrev_{"<"}, genreNext_{">"}, generateBtn_{"GERAR"};
+    juce::ComboBox presetBox_, keyBox_, scaleBox_, barsBox_;
+    PaintButton presetPrev_, presetNext_, generateBtn_;
     juce::Slider density_;
-    juce::Label genreL_, keyL_, scaleL_, barsL_, densityL_;
 
-    // menu lateral (paginas da faixa de controles)
-    std::array<juce::TextButton, 7> pageBtns_;
+    // menu lateral
+    std::array<PaintButton, 7> pageBtns_;
     int page_ = 0;
     std::vector<std::vector<Item>> pages_;
+    std::vector<juce::Rectangle<int>> cellRects_;  // rotulos da pagina atual (calculados em resized)
 
-    // controles das paginas
-    juce::ComboBox moodBox_, arpDirBox_, presetBox_;
+    // parametros das paginas
+    juce::ComboBox moodBox_, arpDirBox_;
     juce::Slider evolve_, variation_, complexity_, seed_, tension_, octave_, swing_, groove_, humanize_, breath_, arpOcts_;
-    juce::Label presetL_, moodL_, evolveL_, variationL_, complexityL_, seedL_, tensionL_, octaveL_, swingL_, grooveL_, humanizeL_,
-        breathL_, arpDirL_, arpOctsL_, arrangeNote_, fxNote_, exportNote_, status_, infoL_;
-    juce::ToggleButton leadSeqBtn_{"SEQUENCED LEAD"}, bassFollowBtn_{"BASS FOLLOWS CHORDS"}, arrangeBtn_{"ARRANGEMENT"},
-        lockBtn_{"LOCK HARMONY"};
+    juce::Label arrangeNote_, fxNote_, exportNote_, status_;
+    juce::ToggleButton leadSeqBtn_{"LEAD SEQUENCIADO"}, bassFollowBtn_{"BAIXO SEGUE OS ACORDES"}, arrangeBtn_{"ARRANJO"},
+        lockBtn_{"TRAVAR HARMONIA"};
+    juce::TextButton variationBtn_{"VARIACAO"};
+    DragHandle drag_;
 
-    // camadas (liga/desliga por pista)
-    juce::ToggleButton bassBtn_{"Bass"}, subBtn_{"Sub Bass"}, leadBtn_{"Lead"}, arpBtn_{"Arp"},
-        chordsBtn_{"Chords"}, padsBtn_{"Pads"}, drumsBtn_{"Drums"};
+    // camadas: liga/desliga (bolinha + nome), nivel (slider -> CC7), pan (knob -> CC10)
+    std::array<juce::ToggleButton, 7> layerBtns_;
+    std::array<juce::Slider, 7> levelS_, panS_;
+    // efeitos globais (knobs -> CC91/94/93/74)
+    std::array<juce::Slider, 4> fxS_;
+
+    // rodape
+    juce::ComboBox genreBox_;
+    PaintButton genrePrev_, genreNext_, exportBtn_, inspireBtn_;
 
     // abas de secao sobre o piano roll
     std::vector<std::unique_ptr<juce::TextButton>> sectionBtns_;
     int sectionBars_ = -1;
     int sectionSelected_ = 0;
-
-    juce::TextButton randomizeBtn_{"SORTEAR"}, variationBtn_{"VARIACAO"}, exportBtn_{"EXPORTAR MIDI"};
-    juce::ComponentBoundsConstrainer constrainer_;
-    DragHandle drag_;
     PianoRollView roll_;
 
-    // areas desenhadas no paint (calculadas em resized)
-    juce::Rectangle<int> topArea_, sideArea_, stripArea_, layersArea_;
-    std::array<juce::Rectangle<int>, 7> layerRows_;
+    std::array<float, 96> activity_{};  // atividade de notas ao longo da composicao (0..1), p/ medidores
+    int seenGeneration_ = -1;
+    double shownBpm_ = -1.0;
+    int shownGenre_ = -1;
 
     using CA = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using SA = juce::AudioProcessorValueTreeState::SliderAttachment;
@@ -103,7 +132,10 @@ private:
     std::unique_ptr<CA> keyA_, scaleA_, barsA_, arpDirA_, moodA_;
     std::unique_ptr<SA> evolveA_, densityA_, variationA_, complexityA_, seedA_, tensionA_, octaveA_, swingA_, grooveA_,
         humanizeA_, breathA_, arpOctsA_;
-    std::unique_ptr<BA> lockA_, leadSeqA_, bassFollowA_, arrangeA_, bassA_, subA_, leadA_, arpA_, chordsA_, padsA_, drumsA_;
+    std::unique_ptr<BA> lockA_, leadSeqA_, bassFollowA_, arrangeA_;
+    std::array<std::unique_ptr<BA>, 7> layerA_;
+    std::array<std::unique_ptr<SA>, 7> levelA_, panA_;
+    std::array<std::unique_ptr<SA>, 4> fxA_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(EpinoxEditor)
 };
