@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.0 — 2026-12-12
+Versão final do roteiro: acabamento e validação. Nenhum gerador, preset ou parâmetro musical mudou. Build e instalador para Windows e Mac (CI: `windows` e `macos`).
+- **Validação automática do plugin no CI** (`plugin/PluginCheck.cpp`, roda no Windows e no Mac a cada build; se falhar, o build falha). Usa o processador de verdade com um host falso:
+  - reprodução por 2 loops: notas tocadas, canais 1 a 6 (sem percussão por padrão), velocity válida, nenhum note-on duplicado, nenhum note-off perdido, nenhuma nota presa depois do stop, silêncio com o host parado;
+  - CCs: nenhum CC nos valores padrão; nível (CC7), pan (CC10) e efeitos (CC91, 94, 93, 74) só quando o valor muda, nos canais certos; voltar ao padrão também envia;
+  - trocar a composição durante a reprodução (nova seed, variação, sorteio) sem nota presa;
+  - estado salvo e restaurado (seed, nível e zoom);
+  - os 101 presets de fábrica: aplicam, geram e tocam sem nota presa;
+  - interface em 8 zooms (50% a 125%) e nas 7 páginas do menu: nada fora da janela, nenhuma sobreposição de controles, texto cabendo em botões, toggles e listas.
+  Resultado: 103.135 verificações, 0 falhas, nos dois sistemas.
+- A validação achou textos largos demais nas listas (nomes de preset, escalas, vertente): fontes e larguras ajustadas. O resto do layout passou sem ajuste.
+- Dicas (tooltips) dos controles agora aparecem ao passar o mouse.
+- Faixa de parâmetros: pequenas correções de altura para não encostar na barra de status.
+- Núcleo: 28 milhões de verificações, 0 falhas; ASan/UBSan limpo.
+- O que a validação automática não cobre: aparência (cores, brilho, arte), arrastar arquivos para o Ableton e o comportamento dentro do Ableton e de um Mac real. Isso é o teste final do usuário, em `docs/TESTE-ABLETON.md`.
+
 ## 0.18.0 — 2026-12-12
 Três recursos novos; a interface do mockup, os controles, os presets e a geração musical continuam como na v0.17.0. Build e instalador para Windows e Mac (CI: `windows` e `macos`).
 - **Zoom da interface:** botão ZOOM no canto superior direito (50%, 60%, 70%, 80%, 90%, 100%, 110%, 125%). Todo o layout (cabeçalho, piano roll, painéis, textos, botões) escala junto, 16:9. 100% = 1440x810. O zoom fica salvo no projeto e no computador; na primeira vez o plugin escolhe o maior zoom que cabe na tela. Arrastar o canto da janela também funciona (mínimo 50%).

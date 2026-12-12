@@ -39,7 +39,10 @@ Use um projeto **novo** (um projeto antigo pode restaurar o estado salvo de uma 
 - `RESPIRO` (Percussão) em 0 não pode gerar nenhuma pausa; só acima de 0.
 - Salve o projeto, feche e reabra: os controles devem voltar como estavam.
 
-## 5. v0.18.0: zoom, salvar como e lote
+## 0. O que o CI já validou na v1.0.0 (não precisa testar de novo)
+Notas sem travar, CCs, estado salvo, os 101 presets e o layout em 8 zooms (sem sobreposição e sem texto cortado), no Windows e no Mac. O que só você consegue conferir: a **aparência** (compare com `docs/ui-mockup.png`), o **arrastar** para o Ableton (um arquivo e o lote) e o comportamento dentro do Ableton.
+
+## 5. Zoom, salvar como e lote (v0.18.0, valem na v1.0.0)
 1. **Zoom:** clique em ZOOM (canto superior direito) e escolha 50%, 70%, 100%, 125%. A janela muda de tamanho e tudo escala junto (textos, botões, piano roll). Feche e reabra o plugin: o zoom escolhido deve voltar.
 2. **Salvar como:** clique em SALVAR COMO... (coluna da direita, abaixo de VARIAÇÃO): abre a janela de salvar; escolha pasta e nome. O arquivo deve abrir no Ableton (arraste para uma pista MIDI).
 3. **Lote:** menu **Exportar** > QUANTIDADE 20, CAMADA Melodia Principal, MESMOS ACORDES ligado > **GERAR LOTE**. A barra de status diz "Lote pronto: 20 arquivos".
