@@ -1308,8 +1308,8 @@ void EpinoxEditor::resized() {
             auto* comp = items[i].comp;
             if (items[i].label.isEmpty()) {
                 cellRects_.emplace_back();
-                if (comp == &arrangeNote_) comp->setBounds(R(242, 704, 850, 40));
-                else if (comp == &fxNote_) comp->setBounds(R(242, 664, 850, 70));
+                if (comp == &arrangeNote_) comp->setBounds(R(242, 704, 850, 24));
+                else if (comp == &fxNote_) comp->setBounds(R(242, 664, 850, 62));
                 else comp->setBounds(R(cx, cy, 275, 32));
             } else {
                 cellRects_.push_back(R(cx, cy, 96, 32));

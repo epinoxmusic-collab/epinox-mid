@@ -30,6 +30,11 @@ jobs:
           export MSYS_NO_PATHCONV=1
           export MSYS2_ARG_CONV_EXCL="*"
           "$ISCC" /DBuildDir=build-plugin /DConfig=Release EpinoxMidi.iss
+      - name: Validação do plugin (MIDI, CC, estado, presets, layout)
+        run: |
+          cmake --build build-plugin --config Release --target EpinoxPluginCheck --parallel
+          CHK=$(find build-plugin -name "EpinoxPluginCheck.exe" | head -1)
+          "$CHK"
       - name: Capturas da interface (PNG)
         run: |
           cmake --build build-plugin --config Release --target EpinoxUiSnapshot --parallel
@@ -79,6 +84,11 @@ jobs:
             installer-out/EpinoxMidi-Mac.pkg
           ditto -c -k --keepParent "$BUNDLE" installer-out/EpinoxMidi-Mac-VST3.zip
           pkgutil --payload-files installer-out/EpinoxMidi-Mac.pkg | head -5
+      - name: Validação do plugin (MIDI, CC, estado, presets, layout)
+        run: |
+          cmake --build build-plugin --target EpinoxPluginCheck --parallel
+          CHK=$(find build-plugin -type f -name EpinoxPluginCheck -perm +111 | head -1)
+          "$CHK"
       - name: Capturas da interface (PNG)
         run: |
           cmake --build build-plugin --target EpinoxUiSnapshot --parallel

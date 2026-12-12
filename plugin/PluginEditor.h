@@ -93,6 +93,7 @@ private:
     juce::Image header_;
     float s_ = 1.0f;  // pixels por unidade do mockup
     juce::ComponentBoundsConstrainer constrainer_;
+    juce::TooltipWindow tooltip_{this, 700};  // mostra as dicas (tooltips) dos controles
 
     // barra superior
     juce::ComboBox presetBox_, keyBox_, scaleBox_, barsBox_;

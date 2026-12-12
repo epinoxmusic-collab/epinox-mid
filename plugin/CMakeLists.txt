@@ -57,3 +57,9 @@ juce_add_console_app(EpinoxUiSnapshot PRODUCT_NAME "EpinoxUiSnapshot")
 target_sources(EpinoxUiSnapshot PRIVATE UiSnapshot.cpp)
 target_compile_definitions(EpinoxUiSnapshot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
 target_link_libraries(EpinoxUiSnapshot PRIVATE EpinoxMidi epinox_core juce::juce_audio_utils juce::juce_recommended_config_flags)
+
+# Validacao automatica do plugin no CI (processador + interface com host falso); ver PluginCheck.cpp
+juce_add_console_app(EpinoxPluginCheck PRODUCT_NAME "EpinoxPluginCheck")
+target_sources(EpinoxPluginCheck PRIVATE PluginCheck.cpp)
+target_compile_definitions(EpinoxPluginCheck PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(EpinoxPluginCheck PRIVATE EpinoxMidi epinox_core juce::juce_audio_utils juce::juce_recommended_config_flags)
