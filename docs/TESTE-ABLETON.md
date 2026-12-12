@@ -39,5 +39,13 @@ Use um projeto **novo** (um projeto antigo pode restaurar o estado salvo de uma 
 - `RESPIRO` (Percussão) em 0 não pode gerar nenhuma pausa; só acima de 0.
 - Salve o projeto, feche e reabra: os controles devem voltar como estavam.
 
+## 5. v0.18.0: zoom, salvar como e lote
+1. **Zoom:** clique em ZOOM (canto superior direito) e escolha 50%, 70%, 100%, 125%. A janela muda de tamanho e tudo escala junto (textos, botões, piano roll). Feche e reabra o plugin: o zoom escolhido deve voltar.
+2. **Salvar como:** clique em SALVAR COMO... (coluna da direita, abaixo de VARIAÇÃO): abre a janela de salvar; escolha pasta e nome. O arquivo deve abrir no Ableton (arraste para uma pista MIDI).
+3. **Lote:** menu **Exportar** > QUANTIDADE 20, CAMADA Melodia Principal, MESMOS ACORDES ligado > **GERAR LOTE**. A barra de status diz "Lote pronto: 20 arquivos".
+   - **SALVAR LOTE...**: escolha uma pasta; devem aparecer 20 arquivos `Lead_01_seedNNNN.mid` a `Lead_20_...`. Abra 3 ou 4 no Ableton: devem ser leads diferentes sobre os mesmos acordes.
+   - **ARRASTE OS 20 PARA O ABLETON**: arraste esse botão para uma área vazia do Arrangement e, em outro teste, para uma faixa MIDI/slot do Session. Anote o que o Ableton fez (uma pista por arquivo? um clip por slot? só o primeiro?). Se não aceitar vários de uma vez, use SALVAR LOTE e arraste os arquivos da pasta.
+4. Mude CAMADA para Percussão ou Composição completa e gere outro lote; mude QUANTIDADE para 5 e 50.
+
 ## O que anotar se algo falhar
 Versão (aparece no cabeçalho), o que você fez, o que esperava e o que aconteceu; uma captura de tela ajuda.

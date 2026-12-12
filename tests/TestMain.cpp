@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "epinox/Batch.h"
 #include "epinox/Composition.h"
 #include "epinox/Generators.h"
 #include "epinox/Harmony.h"
@@ -1448,6 +1449,78 @@ static void testPresets() {
     CHECK(std::string(gen::factoryPreset(999).name) == table.back().name);
 }
 
+// v0.18.0: geracao em lote (N leads de uma vez, cada um com seed e variacao diferentes)
+static std::vector<std::pair<int, double>> noteKey(const midi::Track& t) {
+    std::vector<std::pair<int, double>> k;
+    for (const auto& n : t.notes) k.emplace_back(n.pitch, n.start);
+    return k;
+}
+
+static void testBatch() {
+    const std::map<std::string, std::string> kTracks = {{"Lead", "Lead"}, {"Arp", "Arp"}, {"Chords", "Chords"},
+                                                         {"Pads", "Pads"}, {"Bass", "Bass"}, {"Sub Bass", "Sub Bass"}, {"Drums", "Drums"}};
+    for (int gi = 0; gi < gen::kGenreCount; ++gi) {
+        auto base = withGenre(static_cast<gen::Genre>(gi), 0.6, 0.3);
+        base.bars = 8;
+        base.breath = 0.0;
+        base.leadSequenced = true;
+        const int N = 20;
+        for (bool keep : {true, false}) {
+            std::set<std::uint64_t> seeds;
+            std::set<double> vars;
+            std::set<std::vector<std::pair<int, double>>> leads;
+            std::set<std::vector<std::pair<int, double>>> chordsBar0, chordsFull;
+            for (int i = 0; i < N; ++i) {
+                const auto bp = gen::batchParams(base, i, keep);
+                seeds.insert(bp.seed);
+                vars.insert(bp.variation);
+                CHECK(bp.variation >= 0.1 - 1e-12 && bp.variation <= 0.9 + 1e-12);
+                CHECK(bp.seed < 10000u);
+                CHECK(bp.lockHarmony == (keep || base.lockHarmony));
+                // so seed, variacao e travamento mudam: o resto da configuracao fica como o usuario deixou
+                CHECK(bp.density == base.density && bp.swing == base.swing && bp.breath == base.breath && bp.bars == base.bars &&
+                      bp.genre == base.genre && bp.scale.root() == base.scale.root() && bp.tension == base.tension);
+                const auto c = gen::batchComposition(base, i, keep, 128.0, {}, "Lead");
+                CHECK(c.tracks.size() == 1u && c.tracks[0].name == "Lead" && !c.tracks[0].notes.empty());
+                leads.insert(noteKey(c.tracks[0]));
+                // o lote nao insere pausas: breath = 0 => grade continua
+                const auto& ns = c.tracks[0].notes;
+                for (std::size_t k = 2; k < ns.size(); ++k)
+                    CHECK(std::abs((ns[k].start - ns[k - 1].start) - (ns[1].start - ns[0].start)) < 1e-9);
+                const auto ch = gen::batchComposition(base, i, keep, 128.0, {}, "Chords");
+                std::vector<std::pair<int, double>> first;
+                for (const auto& n : ch.tracks[0].notes) if (n.start < 3.9) first.emplace_back(n.pitch, 0.0);
+                std::sort(first.begin(), first.end());
+                chordsBar0.insert(first);
+                chordsFull.insert(noteKey(ch.tracks[0]));
+            }
+            CHECK(seeds.size() == static_cast<std::size_t>(N));   // nenhuma seed repetida
+            CHECK(vars.size() == static_cast<std::size_t>(N));    // nenhuma variacao repetida
+            CHECK(leads.size() == static_cast<std::size_t>(N));   // 20 leads, nenhum igual a outro
+            if (keep) CHECK(chordsBar0.size() == 1u);             // mesmos acordes no primeiro compasso
+            else CHECK(chordsFull.size() > 1u);                   // sem travar, a progressao (faixa inteira) tambem varia
+        }
+        // determinismo: mesmo indice, mesma saida (byte a byte no SMF)
+        const auto a = gen::batchComposition(base, 7, true, 128.0), b = gen::batchComposition(base, 7, true, 128.0);
+        CHECK(midi::toSmf(a) == midi::toSmf(b));
+        CHECK(midi::toSmf(a) != midi::toSmf(gen::batchComposition(base, 8, true, 128.0)));
+        // cada pista sozinha: devolve so ela, mesmo com a camada desligada na mascara
+        gen::LayerMask off{false, false, false, false, false, false, false};
+        for (const auto& kv : kTracks) {
+            const auto c = gen::batchComposition(base, 3, true, 128.0, off, kv.first);
+            CHECK(c.tracks.size() == 1u && c.tracks[0].name == kv.second && !c.tracks[0].notes.empty());
+        }
+        // composicao completa respeita a mascara
+        gen::LayerMask m;  // padrao: sem percussao
+        const auto full = gen::batchComposition(base, 0, true, 128.0, m);
+        CHECK(full.tracks.size() == 6u);
+        m.lead = false;
+        for (const auto& t : gen::batchComposition(base, 0, true, 128.0, m).tracks) CHECK(t.name != "Lead");
+        // indice negativo = indice 0
+        CHECK(gen::batchParams(base, -5, true).seed == gen::batchParams(base, 0, true).seed);
+    }
+}
+
 int main() {
     testRng();
     testPitchClassSet();
@@ -1471,6 +1544,7 @@ int main() {
     testPlayback();
     testDrums();
     testPresets();
+    testBatch();
     std::printf("%d verificacoes, %d falhas\n", g_checks, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

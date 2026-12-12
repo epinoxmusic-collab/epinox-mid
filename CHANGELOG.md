@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.18.0 — 2026-12-12
+Três recursos novos; a interface do mockup, os controles, os presets e a geração musical continuam como na v0.17.0. Build e instalador para Windows e Mac (CI: `windows` e `macos`).
+- **Zoom da interface:** botão ZOOM no canto superior direito (50%, 60%, 70%, 80%, 90%, 100%, 110%, 125%). Todo o layout (cabeçalho, piano roll, painéis, textos, botões) escala junto, 16:9. 100% = 1440x810. O zoom fica salvo no projeto e no computador; na primeira vez o plugin escolhe o maior zoom que cabe na tela. Arrastar o canto da janela também funciona (mínimo 50%).
+- **Salvar como:** botão SALVAR COMO... (coluna da direita da faixa de parâmetros) abre a janela de salvar do sistema para escolher pasta e nome do `.mid`. EXPORTAR MIDI e o arrastar continuam como antes.
+- **Gerar em lote** (menu Exportar): QUANTIDADE (2 a 50), CAMADA (Melodia Principal, Acordes, Baixo, Sub, Arpejo, Pads, Percussão ou Composição completa) e MESMOS ACORDES. GERAR LOTE cria N versões, cada uma com seed e variação diferentes (`include/epinox/Batch.h`, determinístico). Destinos: SALVAR LOTE... (escolhe a pasta; arquivos numerados, ex.: `Lead_01_seed3027.mid`) ou ARRASTE OS N PARA O ABLETON (arrasta todos os arquivos de uma vez).
+- Núcleo: `batchParams` e `batchComposition`. Seed muda em passos de 7919 (sem repetição até 10000 itens); variação percorre 0,10 a 0,90 pela razão áurea (sem repetição). Não mexe nos geradores nem insere pausas (breath continua o que o usuário definiu).
+- Testes: seeds e variações sem repetição, 20 leads todos diferentes em cada um dos 9 estilos, grade contínua do lead (sem pausas), acordes iguais no lote travado, determinismo byte a byte, cada camada isolada, máscara de camadas. Mutações de propósito (seed fixa, variação fixa, sem travar harmonia, filtro de pista invertido) detectadas; ASan/UBSan limpo; 28 milhões de verificações, 0 falhas.
+- Limite do VST3: o plugin só emite MIDI nos 16 canais dele, então não dá para mandar 20 gerações para 20 pistas ao vivo; por isso o lote vai em arquivos. O que o Ableton faz ao receber vários arquivos soltos de uma vez ainda não foi testado.
+- Não testado no Ableton: interface nova só verificada pela compilação no CI.
+
 ## 0.17.0 — 2026-12-11
 Interface completa no layout do mockup (`docs/ui-mockup.png`), numa só entrega. A geração musical e os presets não mudaram. Build e instalador para Windows e Mac (CI: `windows` e `macos`). O mockup mostra "v1.0.0": esta entrega é a **v0.17.0**.
 - A interface inteira é desenhada nas proporções do mockup (1672x941) e escala com a janela (16:9, padrão 1440x810, de 960x540 a 1920x1080).

@@ -6,6 +6,7 @@
 #include <cmath>
 
 #include "epinox/Arrangement.h"
+#include "epinox/Batch.h"
 
 namespace {
 // ---- paleta (verde neon sobre preto, como o mockup)
@@ -580,14 +581,17 @@ void DragHandle::paint(juce::Graphics& g) {
     g.drawRoundedRectangle(r, 9.0f * scale_, 1.2f);
     g.setColour(kNeon);
     g.setFont(fontOf(12.0f * scale_, juce::Font::bold));
-    g.drawText(T("ARRASTE O MIDI PARA UMA PISTA"), getLocalBounds(), juce::Justification::centred);
+    g.drawText(label_, getLocalBounds(), juce::Justification::centred, true);
+    if (!isEnabled()) {
+        g.setColour(juce::Colours::black.withAlpha(0.55f));
+        g.fillRoundedRectangle(r, 9.0f * scale_);
+    }
 }
 
 void DragHandle::mouseDrag(const juce::MouseEvent& e) {
     if (e.getDistanceFromDragStart() < 6 || !provider_) return;
-    const auto file = provider_();
-    if (file.existsAsFile())
-        juce::DragAndDropContainer::performExternalDragDropOfFiles({file.getFullPathName()}, false, this);
+    const auto files = provider_();
+    if (!files.isEmpty()) juce::DragAndDropContainer::performExternalDragDropOfFiles(files, false, this);
 }
 
 // ---------------------------------------------------------------- editor
@@ -597,10 +601,12 @@ juce::Rectangle<int> EpinoxEditor::R(float x, float y, float w, float h) const {
 
 EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     : AudioProcessorEditor(&p), proc_(p), look_(std::make_unique<Look>()),
-      drag_([this] {
-          const auto f = tempMidiFile();
-          return proc_.writeMidiFile(f) ? f : juce::File();
-      }),
+      drag_(T("ARRASTE O MIDI PARA UMA PISTA"),
+            [this] {
+                const auto f = tempMidiFile();
+                return proc_.writeMidiFile(f) ? juce::StringArray(f.getFullPathName()) : juce::StringArray();
+            }),
+      batchDrag_(T("ARRASTE O LOTE"), [this] { return batchFiles_; }),
       roll_(p) {
     setLookAndFeel(look_.get());
     header_ = juce::ImageFileFormat::loadFrom(BinaryData::header_jpg, static_cast<size_t>(BinaryData::header_jpgSize));
@@ -706,10 +712,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     fxNote_.setText(T("Reverb, Delay, Chorus e Filter (painel EFEITOS GLOBAIS, à direita) e o nível/pan de cada camada são enviados como MIDI CC "
                       "(91, 94, 93, 74, 7 e 10) para o instrumento que recebe o MIDI."),
                     juce::dontSendNotification);
-    exportNote_.setText(T("EXPORTAR MIDI (rodapé) salva em Documentos\\Epinox (Windows) ou ~/Documents/Epinox (Mac). "
-                          "Para soltar o arquivo direto numa pista do Ableton, arraste o botão ARRASTE O MIDI."),
-                        juce::dontSendNotification);
-    for (auto* n : {&arrangeNote_, &fxNote_, &exportNote_}) {
+    for (auto* n : {&arrangeNote_, &fxNote_}) {
         n->setJustificationType(juce::Justification::topLeft);
         addAndMakeVisible(*n);
     }
@@ -753,7 +756,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
         {{"SWING", &swing_}, {"GROOVE", &groove_}, {"HUMANIZAR", &humanize_}, {"RESPIRO", &breath_}},
         {{"", &arrangeBtn_}, {"", &arrangeNote_}},
         {{"", &fxNote_}},
-        {{"", &exportNote_}},
+        {{"QUANTIDADE", &batchQty_}, {"CAMADA", &batchLayerBox_}, {"", &batchKeepBtn_}, {"", &batchGenBtn_}, {"", &batchSaveBtn_}, {"", &batchDrag_}},
     };
 
     // ---------------- attachments
@@ -875,15 +878,88 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     addAndMakeVisible(drag_);
     addAndMakeVisible(roll_);
 
+    // ---------------- salvar como e lote (v0.18.0)
+    saveAsBtn_.setButtonText(T("SALVAR COMO..."));
+    saveAsBtn_.setTooltip("Abre a janela de salvar: escolha a pasta e o nome do arquivo .mid");
+    saveAsBtn_.onClick = [this] { saveAs(); };
+    batchQty_.setSliderStyle(juce::Slider::LinearHorizontal);
+    batchQty_.setRange(2.0, 50.0, 1.0);
+    batchQty_.setValue(20.0, juce::dontSendNotification);
+    batchQty_.setNumDecimalPlacesToDisplay(0);
+    batchQty_.setTooltip("Quantas gerações no lote (2 a 50)");
+    for (const char* n : {"Melodia Principal", "Acordes", "Baixo", "Sub", "Arpejo", "Pads", "Percussão", "Composição completa"})
+        batchLayerBox_.addItem(T(n), batchLayerBox_.getNumItems() + 1);
+    batchLayerBox_.setSelectedItemIndex(0, juce::dontSendNotification);
+    batchLayerBox_.getProperties().set("boxed", true);
+    batchLayerBox_.getProperties().set("fontU", 13.0);
+    batchKeepBtn_.setToggleState(true, juce::dontSendNotification);
+    batchKeepBtn_.setTooltip("Trava a progressão: todas as gerações usam os mesmos acordes (só o fim de frase pode mudar)");
+    batchGenBtn_.setButtonText("GERAR LOTE");
+    batchGenBtn_.setTooltip("Gera N versões com seed e variação diferentes em cada uma");
+    batchGenBtn_.onClick = [this] { generateBatch(); };
+    batchSaveBtn_.setButtonText(T("SALVAR LOTE..."));
+    batchSaveBtn_.setTooltip("Escolha uma pasta: os arquivos numerados são gravados nela");
+    batchSaveBtn_.onClick = [this] { saveBatch(); };
+    batchSaveBtn_.setEnabled(false);
+    batchDrag_.setEnabled(false);
+    batchDrag_.setTooltip("Arraste todos os arquivos do lote de uma vez para o Ableton");
+    for (auto* c : std::initializer_list<juce::Component*>{&batchQty_, &batchLayerBox_, &batchKeepBtn_, &batchGenBtn_, &batchSaveBtn_, &batchDrag_, &saveAsBtn_})
+        addAndMakeVisible(c);
+
+    // zoom da interface (porcentagem da janela de 1440x810)
+    zoomBtn_.setPainter([this](juce::Graphics& g, juce::Rectangle<float> r, bool over, bool, bool) {
+        glassPanel(g, r.reduced(1.0f), 14.0f * s_, over ? 1.8f : 0.8f);
+        g.setColour(kDim);
+        g.setFont(fontOf(11.0f * s_, juce::Font::bold));
+        g.drawText("ZOOM", r.withTrimmedLeft(14.0f * s_), juce::Justification::centredLeft, true);
+        g.setColour(kText);
+        g.setFont(fontOf(14.0f * s_, juce::Font::bold));
+        g.drawText(juce::String(zoomPercent()) + "%", r.withTrimmedRight(30.0f * s_), juce::Justification::centredRight, true);
+        juce::Path p;
+        const float cx = r.getRight() - 16.0f * s_, cy = r.getCentreY(), a = 4.5f * s_;
+        p.startNewSubPath(cx - a, cy - a * 0.5f);
+        p.lineTo(cx, cy + a * 0.5f);
+        p.lineTo(cx + a, cy - a * 0.5f);
+        g.setColour(kNeon);
+        g.strokePath(p, juce::PathStrokeType(std::max(1.4f, 1.8f * s_), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    });
+    zoomBtn_.setTooltip("Tamanho da janela do plugin");
+    zoomBtn_.onClick = [this] {
+        juce::PopupMenu m;
+        const int cur = zoomPercent();
+        for (int pct : {50, 60, 70, 80, 90, 100, 110, 125}) m.addItem(pct, juce::String(pct) + "%", true, pct == cur);
+        m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&zoomBtn_), [this](int pct) {
+            if (pct > 0) setZoomPercent(pct);
+        });
+    };
+    addAndMakeVisible(zoomBtn_);
+
     pageBtns_[0].setToggleState(true, juce::dontSendNotification);
 
-    // janela 16:9 redimensionavel (1440x810 por padrao)
-    constrainer_.setMinimumSize(960, 540);
+    // janela 16:9 redimensionavel (1440x810 = 100%); o zoom escolhido fica salvo no projeto e no computador
+    constrainer_.setMinimumSize(720, 405);
     constrainer_.setMaximumSize(1920, 1080);
     constrainer_.setFixedAspectRatio(16.0 / 9.0);
     setConstrainer(&constrainer_);
     setResizable(true, true);
-    setSize(1440, 810);
+    {
+        int pct = 0;
+        const auto saved = proc_.apvts.state.getProperty("uiZoom");
+        if (!saved.isVoid()) pct = static_cast<int>(saved);
+        if (pct < 40 || pct > 134) {
+            const auto zf = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Epinox").getChildFile("ui-zoom.txt");
+            if (zf.existsAsFile()) pct = zf.loadFileAsString().trim().getIntValue();
+        }
+        if (pct < 40 || pct > 134) {  // primeira vez: o maior zoom que cabe na tela
+            pct = 50;
+            if (auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()) {
+                const auto a = d->userBounds;
+                for (int c : {50, 60, 70, 80, 90, 100, 110, 125})
+                    if (1440 * c / 100 <= a.getWidth() * 9 / 10 && 810 * c / 100 <= a.getHeight() * 85 / 100) pct = c;
+            }
+        }
+        setSize(juce::roundToInt(1440.0 * pct / 100.0), juce::roundToInt(810.0 * pct / 100.0));
+    }
     showPage(0);
     rebuildSections();
     updateActivity();
@@ -892,7 +968,104 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
 
 EpinoxEditor::~EpinoxEditor() {
     stopTimer();
+    proc_.apvts.state.setProperty("uiZoom", zoomPercent(), nullptr);
+    if (batchDir_ != juce::File()) batchDir_.deleteRecursively();
     setLookAndFeel(nullptr);
+}
+
+int EpinoxEditor::zoomPercent() const { return juce::roundToInt(static_cast<double>(getWidth()) * 100.0 / 1440.0); }
+
+void EpinoxEditor::setZoomPercent(int pct) {
+    pct = juce::jlimit(40, 134, pct);
+    proc_.apvts.state.setProperty("uiZoom", pct, nullptr);
+    const auto zf = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Epinox").getChildFile("ui-zoom.txt");
+    zf.getParentDirectory().createDirectory();
+    zf.replaceWithText(juce::String(pct));
+    setSize(juce::roundToInt(1440.0 * pct / 100.0), juce::roundToInt(810.0 * pct / 100.0));
+    status_.setText("Zoom: " + juce::String(pct) + "%", juce::dontSendNotification);
+}
+
+// SALVAR COMO: janela de salvar do sistema; a pessoa escolhe a pasta e o nome do arquivo .mid
+void EpinoxEditor::saveAs() {
+    auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("Epinox");
+    if (!dir.isDirectory()) dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+    auto name = proc_.describePattern().retainCharacters("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 #|");
+    name = name.replace("|", "-").replace("#", "s").trim().replace("  ", " ").replace(" ", "_");
+    chooser_ = std::make_unique<juce::FileChooser>("Salvar MIDI", dir.getChildFile("EpinoxMidi_" + name + ".mid"), "*.mid", true);
+    chooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+                          [this](const juce::FileChooser& fc) {
+                              auto f = fc.getResult();
+                              if (f == juce::File()) return;  // cancelado
+                              if (!f.hasFileExtension("mid")) f = f.withFileExtension("mid");
+                              status_.setText(proc_.writeMidiFile(f) ? "Salvo: " + f.getFullPathName() : T("Não foi possível salvar o arquivo"),
+                                              juce::dontSendNotification);
+                          });
+}
+
+// GERAR LOTE: N versoes (seed e variacao diferentes em cada uma), gravadas numa pasta temporaria.
+// Depois: SALVAR LOTE copia para uma pasta escolhida; ARRASTE O LOTE solta todos de uma vez no Ableton.
+void EpinoxEditor::generateBatch() {
+    const int n = juce::jlimit(2, 50, juce::roundToInt(static_cast<float>(batchQty_.getValue())));
+    const int layer = batchLayerBox_.getSelectedItemIndex();  // 0..6 = kLayerDefs, 7 = completa
+    const char* tracks[7] = {"Lead", "Chords", "Bass", "Sub Bass", "Arp", "Pads", "Drums"};
+    const char* names[8] = {"Lead", "Acordes", "Baixo", "Sub", "Arpejo", "Pads", "Percussao", "Composicao"};
+    const std::string only = layer >= 0 && layer < 7 ? tracks[layer] : std::string();
+    const bool keep = batchKeepBtn_.getToggleState();
+    const auto params = proc_.currentParams();
+    const double bpm = std::clamp(proc_.lastBpm(), 20.0, 400.0);
+    epinox::gen::LayerMask mask;
+    mask.lead = proc_.apvts.getRawParameterValue(kLayerDefs[0].on)->load() > 0.5f;
+    mask.chords = proc_.apvts.getRawParameterValue(kLayerDefs[1].on)->load() > 0.5f;
+    mask.bass = proc_.apvts.getRawParameterValue(kLayerDefs[2].on)->load() > 0.5f;
+    mask.sub = proc_.apvts.getRawParameterValue(kLayerDefs[3].on)->load() > 0.5f;
+    mask.arp = proc_.apvts.getRawParameterValue(kLayerDefs[4].on)->load() > 0.5f;
+    mask.pads = proc_.apvts.getRawParameterValue(kLayerDefs[5].on)->load() > 0.5f;
+    mask.drums = proc_.apvts.getRawParameterValue(kLayerDefs[6].on)->load() > 0.5f;
+
+    if (batchDir_ != juce::File()) batchDir_.deleteRecursively();
+    batchDir_ = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("EpinoxMidi").getChildFile("lote_" + juce::String(juce::Time::currentTimeMillis()));
+    batchDir_.createDirectory();
+    batchFiles_.clear();
+    const int width = juce::jmax(2, juce::String(n).length());
+    for (int i = 0; i < n; ++i) {
+        try {
+            auto comp = epinox::gen::batchComposition(params, i, keep, bpm, mask, only);
+            comp.bpm = bpm;
+            const auto bytes = epinox::midi::toSmf(comp);
+            const auto seed = static_cast<int>(epinox::gen::batchParams(params, i, keep).seed);
+            const auto file = batchDir_.getChildFile(juce::String(names[layer >= 0 && layer < 7 ? layer : 7]) + "_" +
+                                                     juce::String(i + 1).paddedLeft('0', width) + "_seed" + juce::String(seed) + ".mid");
+            if (file.replaceWithData(bytes.data(), bytes.size())) batchFiles_.add(file.getFullPathName());
+        } catch (const std::exception&) {
+        }
+    }
+    const bool ok = !batchFiles_.isEmpty();
+    batchSaveBtn_.setEnabled(ok);
+    batchDrag_.setEnabled(ok);
+    batchDrag_.setLabel(juce::String("ARRASTE OS ") + juce::String(batchFiles_.size()) + " PARA O ABLETON");
+    status_.setText(ok ? juce::String("Lote pronto: ") + juce::String(batchFiles_.size()) + " arquivos (" + names[layer >= 0 && layer < 7 ? layer : 7] +
+                             "). Salve numa pasta ou arraste todos de uma vez."
+                       : T("Não foi possível gerar o lote"),
+                    juce::dontSendNotification);
+}
+
+void EpinoxEditor::saveBatch() {
+    if (batchFiles_.isEmpty()) return;
+    auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("Epinox");
+    if (!dir.isDirectory()) dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+    chooser_ = std::make_unique<juce::FileChooser>("Escolha a pasta para salvar o lote", dir, "", true);
+    chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [this](const juce::FileChooser& fc) {
+        const auto target = fc.getResult();
+        if (target == juce::File() || !target.isDirectory()) return;  // cancelado
+        int saved = 0;
+        for (const auto& path : batchFiles_) {
+            const juce::File src(path);
+            if (src.existsAsFile() && src.copyFileTo(target.getChildFile(src.getFileName()))) ++saved;
+        }
+        status_.setText(juce::String("Lote salvo: ") + juce::String(saved) + " de " + juce::String(batchFiles_.size()) + " arquivos em " +
+                            target.getFullPathName(),
+                        juce::dontSendNotification);
+    });
 }
 
 void EpinoxEditor::selectPage(int page) {
@@ -905,6 +1078,8 @@ void EpinoxEditor::showPage(int page) {
     page_ = juce::jlimit(0, static_cast<int>(pages_.size()) - 1, page);
     for (std::size_t i = 0; i < pages_.size(); ++i)
         for (const auto& it : pages_[i]) it.comp->setVisible(static_cast<int>(i) == page_);
+    if (page_ == 6)
+        status_.setText(T("Lote: escolha a quantidade e a camada, clique em GERAR LOTE; depois salve numa pasta ou arraste todos para o Ableton."), juce::dontSendNotification);
     resized();
     repaint();
 }
@@ -1134,7 +1309,7 @@ void EpinoxEditor::resized() {
             if (items[i].label.isEmpty()) {
                 cellRects_.emplace_back();
                 if (comp == &arrangeNote_) comp->setBounds(R(242, 704, 850, 40));
-                else if (comp == &fxNote_ || comp == &exportNote_) comp->setBounds(R(242, 664, 850, 70));
+                else if (comp == &fxNote_) comp->setBounds(R(242, 664, 850, 70));
                 else comp->setBounds(R(cx, cy, 275, 32));
             } else {
                 cellRects_.push_back(R(cx, cy, 96, 32));
@@ -1145,8 +1320,10 @@ void EpinoxEditor::resized() {
             }
         }
     }
-    variationBtn_.setBounds(R(1108, 664, 168, 28));
-    drag_.setBounds(R(1108, 698, 168, 28));
+    variationBtn_.setBounds(R(1108, 662, 168, 26));
+    saveAsBtn_.setBounds(R(1108, 691, 168, 26));
+    drag_.setBounds(R(1108, 720, 168, 26));
+    zoomBtn_.setBounds(R(1478, 16, 160, 34));
     status_.setBounds(R(242, 730, 850, 18));
 
     // camadas

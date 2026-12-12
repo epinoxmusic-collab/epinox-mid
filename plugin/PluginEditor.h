@@ -44,15 +44,19 @@ private:
 };
 
 // Arraste para uma faixa MIDI do Ableton: cria o clip a partir do .mid.
-class DragHandle final : public juce::Component {
+class DragHandle final : public juce::Component, public juce::SettableTooltipClient {
 public:
-    explicit DragHandle(std::function<juce::File()> provider) : provider_(std::move(provider)) {}
+    // provider devolve os caminhos dos arquivos a arrastar (um ou varios)
+    DragHandle(juce::String label, std::function<juce::StringArray()> provider)
+        : label_(std::move(label)), provider_(std::move(provider)) {}
     void paint(juce::Graphics& g) override;
     void mouseDrag(const juce::MouseEvent& e) override;
     void setUiScale(float s) { scale_ = s; repaint(); }
+    void setLabel(const juce::String& l) { label_ = l; repaint(); }
 
 private:
-    std::function<juce::File()> provider_;
+    juce::String label_;
+    std::function<juce::StringArray()> provider_;
     float scale_ = 1.0f;
 };
 
@@ -76,6 +80,11 @@ private:
     void rebuildSections();
     void selectSection(int index);
     void updateActivity();
+    void generateBatch();
+    void saveBatch();
+    void saveAs();
+    void setZoomPercent(int pct);
+    int zoomPercent() const;
     juce::File tempMidiFile() const;
     juce::Rectangle<int> R(float x, float y, float w, float h) const;  // coordenadas do mockup (1672x941) -> pixels
 
@@ -87,7 +96,7 @@ private:
 
     // barra superior
     juce::ComboBox presetBox_, keyBox_, scaleBox_, barsBox_;
-    PaintButton presetPrev_, presetNext_, generateBtn_;
+    PaintButton presetPrev_, presetNext_, generateBtn_, zoomBtn_;
     juce::Slider density_;
 
     // menu lateral
@@ -99,11 +108,22 @@ private:
     // parametros das paginas
     juce::ComboBox moodBox_, arpDirBox_;
     juce::Slider evolve_, variation_, complexity_, seed_, tension_, octave_, swing_, groove_, humanize_, breath_, arpOcts_;
-    juce::Label arrangeNote_, fxNote_, exportNote_, status_;
+    juce::Label arrangeNote_, fxNote_, status_;
     juce::ToggleButton leadSeqBtn_{"LEAD SEQUENCIADO"}, bassFollowBtn_{"BAIXO SEGUE OS ACORDES"}, arrangeBtn_{"ARRANJO"},
         lockBtn_{"TRAVAR HARMONIA"};
     juce::TextButton variationBtn_{"VARIACAO"};
     DragHandle drag_;
+    DragHandle batchDrag_;  // arrasta todos os arquivos do lote de uma vez
+    juce::TextButton saveAsBtn_{"SALVAR COMO..."};
+
+    // geracao em lote (pagina Exportar)
+    juce::Slider batchQty_;
+    juce::ComboBox batchLayerBox_;
+    juce::ToggleButton batchKeepBtn_{"MESMOS ACORDES"};
+    juce::TextButton batchGenBtn_{"GERAR LOTE"}, batchSaveBtn_{"SALVAR LOTE..."};
+    juce::File batchDir_;          // pasta temporaria com os arquivos do lote
+    juce::StringArray batchFiles_; // caminhos, em ordem
+    std::unique_ptr<juce::FileChooser> chooser_;
 
     // camadas: liga/desliga (bolinha + nome), nivel (slider -> CC7), pan (knob -> CC10)
     std::array<juce::ToggleButton, 7> layerBtns_;
