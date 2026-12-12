@@ -115,7 +115,7 @@ static void checkLayout(EpinoxEditor& ed, int pct, int page) {
             const float need = layer ? 8.0f * s * 2.0f + 12.0f * s + 2.0f + textWidth(tg->getButtonText(), 13.5f * s)
                                      : 15.0f * s + 12.0f * s + textWidth(tg->getButtonText(), 12.0f * s, true);
             EXPECT(need <= static_cast<float>(tg->getWidth()), tag + ": texto nao cabe no toggle '" + tg->getButtonText() + "' (" + juce::String(need, 1) + " > " + juce::String(tg->getWidth()) + ")");
-        } else if (auto* cb = dynamic_cast<juce::ComboBox*>(c)) {
+        } else if (auto* cb = dynamic_cast<juce::ComboBox*>(c); cb != nullptr && !static_cast<bool>(cb->getProperties().getWithDefault("textHidden", false))) {
             const float u = static_cast<float>(cb->getProperties().getWithDefault("fontU", 15.0));
             const bool bold = cb->getProperties().getWithDefault("bold", false);
             for (int i = 0; i < cb->getNumItems(); ++i) {
@@ -132,6 +132,7 @@ int main() {
     // ---------------- 1. reproducao: notas, canais, sem notas presas, sem CC espurio
     {
         EpinoxProcessor p;
+        p.setRateAndBufferSizeDetails(kSr, kBlock);  // o host faz isso antes de prepareToPlay
         p.prepareToPlay(kSr, kBlock);
         FakeHost host;
         p.setPlayHead(&host);
@@ -206,6 +207,7 @@ int main() {
     // ---------------- 5. os 101 presets de fabrica: aplicam, geram e tocam sem erro
     {
         EpinoxProcessor p;
+        p.setRateAndBufferSizeDetails(kSr, kBlock);
         p.prepareToPlay(kSr, kBlock);
         FakeHost host;
         p.setPlayHead(&host);

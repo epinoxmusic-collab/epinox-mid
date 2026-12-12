@@ -637,10 +637,11 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
                             (f.drums ? "  |  percussão ligada (canal 10)" : ""),
                         juce::dontSendNotification);
     };
-    presetBox_.getProperties().set("fontU", 15.5);
+    presetBox_.getProperties().set("fontU", 13.5);
     keyBox_.getProperties().set("fontU", 16.0);
-    scaleBox_.getProperties().set("fontU", 15.0);
+    scaleBox_.getProperties().set("fontU", 13.0);
     barsBox_.getProperties().set("fontU", 15.0);
+    barsBox_.getProperties().set("textHidden", true);
     barsBox_.setColour(juce::ComboBox::textColourId, juce::Colours::transparentBlack);  // o texto (m:ss) e desenhado no paint
     for (auto* c : {&moodBox_, &arpDirBox_}) {
         c->getProperties().set("boxed", true);
@@ -653,7 +654,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     for (int g = 0; g < epinox::gen::kGenreCount; ++g)
         genreBox_.addItem(epinox::gen::genreProfile(static_cast<epinox::gen::Genre>(g)).name, g + 1);
     genreBox_.setSelectedItemIndex(juce::roundToInt(proc_.apvts.getRawParameterValue("genre")->load()), juce::dontSendNotification);
-    genreBox_.getProperties().set("fontU", 20.0);
+    genreBox_.getProperties().set("fontU", 18.0);
     genreBox_.getProperties().set("bold", true);
     genreBox_.onChange = [this] {
         const int idx = genreBox_.getSelectedItemIndex();
