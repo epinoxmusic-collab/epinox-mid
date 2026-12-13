@@ -8,6 +8,11 @@
 
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "EpinoxLog.h"
+
+#include <atomic>
+#include <chrono>
+#include <thread>
 
 static int g_checks = 0, g_fail = 0;
 #define EXPECT(cond, ...)                                                                                       \
@@ -193,15 +198,14 @@ int main() {
 
         // ---------------- 4. estado salvo e restaurado (inclui o zoom)
         p.apvts.getParameter("seed")->setValueNotifyingHost(p.apvts.getParameter("seed")->convertTo0to1(1234.0f));
-        p.apvts.state.setProperty("uiZoom", 70, nullptr);
+        p.setUiZoom(70);
         juce::MemoryBlock mb;
         p.getStateInformation(mb);
         EpinoxProcessor q;
         q.setStateInformation(mb.getData(), static_cast<int>(mb.getSize()));
         EXPECT(juce::roundToInt(q.apvts.getRawParameterValue("seed")->load()) == 1234, "seed restaurada");
-        EXPECT(static_cast<int>(q.apvts.state.getProperty("uiZoom")) == 70, "zoom restaurado");
+        EXPECT(q.uiZoom() == 70, "zoom restaurado");
         EXPECT(juce::roundToInt(q.apvts.getRawParameterValue("lvLead")->load() * 100.0f) == 80, "nivel restaurado");
-        p.apvts.state.removeProperty("uiZoom", nullptr);
     }
 
     // ---------------- 5. os 101 presets de fabrica: aplicam, geram e tocam sem erro
@@ -232,7 +236,7 @@ int main() {
     // ---------------- 6. interface: criar, redimensionar e conferir o layout (zooms e paginas)
     {
         EpinoxProcessor p;
-        p.apvts.state.setProperty("uiZoom", 50, nullptr);
+        p.setUiZoom(50);
         std::unique_ptr<juce::AudioProcessorEditor> base(p.createEditor());
         auto* ed = dynamic_cast<EpinoxEditor*>(base.get());
         EXPECT(ed != nullptr, "createEditor");
@@ -249,6 +253,62 @@ int main() {
                 }
             }
         }
+    }
+
+    // ---------------- 7. estresse como num host de verdade: audio em outra thread enquanto a interface mexe em tudo
+    {
+        epinox_log::file().deleteFile();
+        EpinoxProcessor p;
+        p.setRateAndBufferSizeDetails(kSr, kBlock);
+        p.prepareToPlay(kSr, kBlock);
+        FakeHost host;
+        p.setPlayHead(&host);
+        std::atomic<bool> stop{false};
+        std::atomic<int> blocks{0};
+        std::thread audio([&] {
+            juce::AudioBuffer<float> buf(2, kBlock);
+            juce::MidiBuffer midi;
+            while (!stop.load()) {
+                buf.clear();
+                midi.clear();
+                p.processBlock(buf, midi);
+                host.ppq += kBlock * host.bpm / 60.0 / kSr;  // so esta thread mexe no host
+                ++blocks;
+                std::this_thread::sleep_for(std::chrono::microseconds(300));
+            }
+        });
+        juce::Random rnd(12345);
+        const auto t0 = juce::Time::getMillisecondCounter();
+        int rounds = 0;
+        std::unique_ptr<juce::AudioProcessorEditor> ed(p.createEditor());
+        while (juce::Time::getMillisecondCounter() - t0 < 6000) {
+            for (auto* prm : p.getParameters())
+                if (rnd.nextInt(4) == 0) prm->setValueNotifyingHost(rnd.nextInt(5) == 0 ? (rnd.nextBool() ? 0.0f : 1.0f) : rnd.nextFloat());
+            switch (rnd.nextInt(7)) {
+                case 0: p.randomizeAll(); break;
+                case 1: p.applyFactoryPreset(rnd.nextInt(101)); break;
+                case 2: p.smartVariation(); break;
+                case 3: p.selectGenre(rnd.nextInt(9)); break;
+                case 4: {
+                    juce::MemoryBlock mb;
+                    p.getStateInformation(mb);
+                    p.setStateInformation(mb.getData(), static_cast<int>(mb.getSize()));
+                    break;
+                }
+                case 5: (void) p.snapshot(); break;
+                default: p.regenerate(); break;
+            }
+            if (auto* e = dynamic_cast<EpinoxEditor*>(ed.get())) e->selectPage(rnd.nextInt(7));
+            pump(10);
+            ++rounds;
+        }
+        ed.reset();
+        stop = true;
+        audio.join();
+        std::printf("estresse: %d rodadas, %d blocos de audio\n", rounds, blocks.load());
+        EXPECT(rounds > 20 && blocks.load() > 100, "estresse nao rodou");
+        const auto log = epinox_log::file().existsAsFile() ? epinox_log::file().loadFileAsString() : juce::String();
+        EXPECT(!log.contains("ERRO"), "log com erro: " + log.fromFirstOccurrenceOf("ERRO", true, false).upToFirstOccurrenceOf("\n", false, false));
     }
     std::printf("%d verificacoes, %d falhas\n", g_checks, g_fail);
     return g_fail == 0 ? 0 : 1;

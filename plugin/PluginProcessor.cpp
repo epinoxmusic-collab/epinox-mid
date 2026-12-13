@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "EpinoxLog.h"
 
 #include <algorithm>
 #include <cmath>
@@ -149,11 +150,13 @@ EpinoxProcessor::EpinoxProcessor()
         ccParams_[14 + i] = apvts.getRawParameterValue(kFxDefs[i].id);
         lastCc_[14 + i] = juce::roundToInt(kFxDefs[i].def * 127.0f);
     }
+    epinox_log::write("processador criado");
     regenerate();
     startTimerHz(20);
 }
 
 EpinoxProcessor::~EpinoxProcessor() {
+    epinox_log::write("processador destruido");
     stopTimer();
     watcher_.reset();
 }
@@ -193,6 +196,7 @@ epinox::gen::GenParams EpinoxProcessor::currentParams() const {
 
 void EpinoxProcessor::regenerate() {
     dirty_ = false;
+    try {
     const auto p = currentParams();
     const bool withLead = apvts.getRawParameterValue(id::leadOn)->load() > 0.5f;
     const bool withArp = apvts.getRawParameterValue(id::arpOn)->load() > 0.5f;
@@ -209,6 +213,11 @@ void EpinoxProcessor::regenerate() {
     }
     flushPending_ = true;
     ++generation_;
+    } catch (const std::exception& e) {  // nunca deixa uma excecao atravessar para o host: mantem a composicao anterior
+        epinox_log::write(juce::String("ERRO em regenerate: ") + e.what());
+    } catch (...) {
+        epinox_log::write("ERRO em regenerate (desconhecido)");
+    }
 }
 
 void EpinoxProcessor::randomizeSeed() {
@@ -288,6 +297,8 @@ void EpinoxProcessor::selectGenre(int genreIndex) {
 }
 
 void EpinoxProcessor::timerCallback() {
+    if (blockLogged_.exchange(true) == false && !firstBlock_.load()) epinox_log::write("primeiro processBlock executado");
+    if (errorPending_.exchange(false)) epinox_log::write("ERRO capturado em processBlock");
     if (dirty_.load()) regenerate();
 }
 
@@ -314,8 +325,9 @@ juce::String EpinoxProcessor::describePattern() const {
            " bars  |  seed " + juce::String(static_cast<int>(p.seed));
 }
 
-void EpinoxProcessor::prepareToPlay(double, int) {
-    events_.reserve(8192);
+void EpinoxProcessor::prepareToPlay(double sr, int block) {
+    epinox_log::write("prepareToPlay sr=" + juce::String(sr) + " bloco=" + juce::String(block));
+    events_.reserve(65536);
     for (auto& ch : sounding_) ch.fill(false);
     lastEndPpq_ = -1.0;
     wasPlaying_ = false;
@@ -343,12 +355,23 @@ void EpinoxProcessor::sendControllerChanges(juce::MidiBuffer& midi) {
 
 void EpinoxProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) {
     juce::ScopedNoDenormals noDenormals;
+    firstBlock_ = false;
+    try {
+        processBlockImpl(buffer, midi);
+    } catch (...) {  // nunca deixa uma excecao atravessar para o host
+        midi.clear();
+        errorPending_ = true;
+    }
+}
+
+void EpinoxProcessor::processBlockImpl(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) {
     buffer.clear();   // o plugin nao gera audio
     midi.clear();     // e um gerador: nao repassa a entrada
     sendControllerChanges(midi);
     lastBlockMs_ = juce::Time::getMillisecondCounter();
 
     const int numSamples = buffer.getNumSamples();
+    if (numSamples <= 0) return;
     auto releaseAll = [this, &midi]() {
         for (int ch = 0; ch < 16; ++ch)
             for (int n = 0; n < 128; ++n)
@@ -409,15 +432,29 @@ void EpinoxProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
     });
 }
 
-juce::AudioProcessorEditor* EpinoxProcessor::createEditor() { return new EpinoxEditor(*this); }
+juce::AudioProcessorEditor* EpinoxProcessor::createEditor() {
+    epinox_log::write("createEditor");
+    return new EpinoxEditor(*this);
+}
 
 void EpinoxProcessor::getStateInformation(juce::MemoryBlock& destData) {
-    if (auto xml = apvts.copyState().createXml()) copyXmlToBinary(*xml, destData);
+    if (auto xml = apvts.copyState().createXml()) {
+        xml->setAttribute("uiZoom", uiZoom_.load());
+        copyXmlToBinary(*xml, destData);
+    }
 }
 
 void EpinoxProcessor::setStateInformation(const void* data, int sizeInBytes) {
-    if (auto xml = getXmlFromBinary(data, sizeInBytes))
-        if (xml->hasTagName(apvts.state.getType())) apvts.replaceState(juce::ValueTree::fromXml(*xml));
+    try {
+        if (auto xml = getXmlFromBinary(data, sizeInBytes))
+            if (xml->hasTagName(apvts.state.getType())) {
+                uiZoom_ = xml->getIntAttribute("uiZoom", 0);
+                xml->removeAttribute("uiZoom");
+                apvts.replaceState(juce::ValueTree::fromXml(*xml));
+            }
+    } catch (...) {
+        epinox_log::write("ERRO em setStateInformation");
+    }
     regenerate();
 }
 

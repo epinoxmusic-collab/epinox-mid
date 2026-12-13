@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "EpinoxLog.h"
 
 #include <BinaryData.h>
 
@@ -600,7 +601,7 @@ juce::Rectangle<int> EpinoxEditor::R(float x, float y, float w, float h) const {
 }
 
 EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
-    : AudioProcessorEditor(&p), proc_(p), look_(std::make_unique<Look>()),
+    : AudioProcessorEditor(&p), proc_(p), look_((epinox_log::write("editor: construindo"), std::make_unique<Look>())),
       drag_(T("ARRASTE O MIDI PARA UMA PISTA"),
             [this] {
                 const auto f = tempMidiFile();
@@ -944,12 +945,13 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     setConstrainer(&constrainer_);
     setResizable(true, true);
     {
-        int pct = 0;
-        const auto saved = proc_.apvts.state.getProperty("uiZoom");
-        if (!saved.isVoid()) pct = static_cast<int>(saved);
+        int pct = proc_.uiZoom();
         if (pct < 40 || pct > 134) {
-            const auto zf = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Epinox").getChildFile("ui-zoom.txt");
-            if (zf.existsAsFile()) pct = zf.loadFileAsString().trim().getIntValue();
+            try {
+                const auto zf = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Epinox").getChildFile("ui-zoom.txt");
+                if (zf.existsAsFile()) pct = zf.loadFileAsString().trim().getIntValue();
+            } catch (...) {
+            }
         }
         if (pct < 40 || pct > 134) {  // primeira vez: o maior zoom que cabe na tela
             pct = 50;
@@ -965,11 +967,13 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     rebuildSections();
     updateActivity();
     startTimerHz(5);
+    epinox_log::write("editor criado " + juce::String(getWidth()) + "x" + juce::String(getHeight()));
 }
 
 EpinoxEditor::~EpinoxEditor() {
+    epinox_log::write("editor fechado");
     stopTimer();
-    proc_.apvts.state.setProperty("uiZoom", zoomPercent(), nullptr);
+    proc_.setUiZoom(zoomPercent());
     if (batchDir_ != juce::File()) batchDir_.deleteRecursively();
     setLookAndFeel(nullptr);
 }
@@ -978,10 +982,13 @@ int EpinoxEditor::zoomPercent() const { return juce::roundToInt(static_cast<doub
 
 void EpinoxEditor::setZoomPercent(int pct) {
     pct = juce::jlimit(40, 134, pct);
-    proc_.apvts.state.setProperty("uiZoom", pct, nullptr);
-    const auto zf = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Epinox").getChildFile("ui-zoom.txt");
-    zf.getParentDirectory().createDirectory();
-    zf.replaceWithText(juce::String(pct));
+    proc_.setUiZoom(pct);
+    try {
+        const auto zf = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Epinox").getChildFile("ui-zoom.txt");
+        zf.getParentDirectory().createDirectory();
+        zf.replaceWithText(juce::String(pct));
+    } catch (...) {
+    }
     setSize(juce::roundToInt(1440.0 * pct / 100.0), juce::roundToInt(810.0 * pct / 100.0));
     status_.setText("Zoom: " + juce::String(pct) + "%", juce::dontSendNotification);
 }

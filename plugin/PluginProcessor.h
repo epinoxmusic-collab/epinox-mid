@@ -83,6 +83,10 @@ public:
     bool writeMidiFile(const juce::File& file) const;
     juce::String describePattern() const;
 
+    // zoom da interface em % (0 = ainda nao definido). Fica fora do ValueTree para nao mexer no estado de outra thread.
+    int uiZoom() const { return uiZoom_.load(); }
+    void setUiZoom(int pct) { uiZoom_ = pct; }
+
     juce::AudioProcessorValueTreeState apvts;
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
@@ -103,6 +107,11 @@ private:
     std::array<int, 18> lastCc_{};                         // ultimo valor de CC enviado (nivel x7, pan x7, fx x4)
     std::array<std::atomic<float>*, 18> ccParams_{};
     void sendControllerChanges(juce::MidiBuffer& midi);
+    void processBlockImpl(juce::AudioBuffer<float>&, juce::MidiBuffer&);
+    std::atomic<int> uiZoom_{0};
+    std::atomic<bool> firstBlock_{true};
+    std::atomic<bool> blockLogged_{false};
+    std::atomic<bool> errorPending_{false};
     std::atomic<bool> flushPending_{false};  // a composicao mudou: soltar as notas que estavam soando
 
     std::vector<epinox::playback::Event> events_;  // reservado em prepareToPlay; reutilizado a cada bloco

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.4 — 2026-12-13
+Correção de robustez após relato de fechamento do Ableton Live 12.0.1 ao carregar/usar o plugin. A causa exata ainda NÃO foi confirmada (não reproduzível fora do Ableton); esta versão remove os riscos concretos encontrados e acrescenta um log para identificar a causa se o problema continuar. Não testado no Ableton. Build e instalador para Windows e Mac.
+- Nenhuma exceção atravessa mais para o host: `regenerate`, o timer, `setStateInformation` e `processBlock` capturam erros (o núcleo lança `std::invalid_argument` em casos inválidos; antes isso derrubaria o programa). Em erro, a composição anterior continua tocando.
+- O zoom não é mais gravado no `ValueTree` do estado (outra thread, como o salvamento do Ableton, podia lê-lo ao mesmo tempo): agora fica em um atomic e entra no estado salvo como atributo.
+- Arquivo do zoom e geração de área da tela protegidos contra erro; nada é gravado em disco ao fechar a janela.
+- `processBlock` ignora blocos de 0 amostras; a reserva de eventos subiu de 8.192 para 65.536 (menos alocação na thread de áudio).
+- Log de diagnóstico: `%APPDATA%\Epinox\epinox-log.txt` (Windows) e `~/Library/Application Support/Epinox/epinox-log.txt` (Mac): criação do plugin, prepareToPlay, criação/fechamento da janela, primeiro bloco de áudio e qualquer erro capturado.
+- CI (`EpinoxPluginCheck`): novo teste de estresse de 6 s no Windows e no Mac, com o áudio rodando em outra thread enquanto parâmetros aleatórios (inclusive extremos), presets, sorteios, salvar/restaurar estado e troca de páginas acontecem ao mesmo tempo; falha se o log registrar qualquer erro.
+
 ## 1.0.3 — 2026-12-13
 Só CI e versão; plugin idêntico. Build e instalador para Windows e Mac.
 - CI: o pluginval no Windows não rodava na 1.0.2 (`unzip` não existe no Git Bash; o passo informativo falhou em silêncio). Agora descompacta com PowerShell. No Mac o pluginval já havia passado (nível 5).

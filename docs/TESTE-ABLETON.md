@@ -52,3 +52,9 @@ Notas sem travar, CCs, estado salvo, os 101 presets e o layout em 8 zooms (sem s
 
 ## O que anotar se algo falhar
 Versão (aparece no cabeçalho), o que você fez, o que esperava e o que aconteceu; uma captura de tela ajuda.
+
+## 6. Se o Ableton fechar sozinho (v1.0.4)
+Mande estes itens:
+1. Arquivo de log do plugin: Windows `%APPDATA%\Epinox\epinox-log.txt`; Mac `~/Library/Application Support/Epinox/epinox-log.txt`. A última linha mostra até onde o plugin chegou.
+2. Relatório de crash do Ableton: Windows `%APPDATA%\Ableton\Live 12.0.1\Preferences\Crash` (pasta mais recente, arquivos `Log.txt` e `.dmp`); Mac `~/Library/Application Support/Ableton/Live 12.0.1/Preferences/Crash` e `~/Library/Logs/DiagnosticReports` (arquivos `Live*.ips`).
+3. Sistema (Windows 10/11 ou versão do macOS; Mac Intel ou Apple Silicon) e em que momento fechou: ao arrastar o plugin para a pista, ao abrir a janela, ao dar play, ao mexer em algo específico.
