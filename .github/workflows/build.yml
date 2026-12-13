@@ -43,7 +43,7 @@ jobs:
         continue-on-error: true
         run: |
           curl -fsSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip
-          unzip -q pluginval.zip -d pluginval-bin
+          powershell -NoProfile -Command "Expand-Archive -Force pluginval.zip pluginval-bin"
           V3=$(find build-plugin -type d -name EpinoxMidi.vst3 | head -1)
           ./pluginval-bin/pluginval.exe --strictness-level 5 --validate-in-process --skip-gui-tests --timeout-ms 120000 "$V3"
       - name: Capturas da interface (PNG)

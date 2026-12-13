@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3 — 2026-12-13
+Só CI e versão; plugin idêntico. Build e instalador para Windows e Mac.
+- CI: o pluginval no Windows não rodava na 1.0.2 (`unzip` não existe no Git Bash; o passo informativo falhou em silêncio). Agora descompacta com PowerShell. No Mac o pluginval já havia passado (nível 5).
+
 ## 1.0.2 — 2026-12-13
 Só CI e versão; plugin idêntico ao da 1.0.1. Build e instalador para Windows e Mac.
 - CI: novo passo informativo com o pluginval (nível 5, sem testes de janela) no Windows e no Mac, para checar o VST3 num validador externo. Não bloqueia o build; o resultado aparece no log do job.
