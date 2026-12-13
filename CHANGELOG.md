@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.0.0 — 2026-12-12
+Nota (2026-12-13, só CI, plugin idêntico): o JUCE agora é baixado numa versão exata (commit 70ab2db, a mesma que passou nos builds de Windows e Mac), em vez do branch principal; assim o build não quebra se o JUCE mudar.
 Versão final do roteiro: acabamento e validação. Nenhum gerador, preset ou parâmetro musical mudou. Build e instalador para Windows e Mac (CI: `windows` e `macos`).
 - **Validação automática do plugin no CI** (`plugin/PluginCheck.cpp`, roda no Windows e no Mac a cada build; se falhar, o build falha). Usa o processador de verdade com um host falso:
   - reprodução por 2 loops: notas tocadas, canais 1 a 6 (sem percussão por padrão), velocity válida, nenhum note-on duplicado, nenhum note-off perdido, nenhuma nota presa depois do stop, silêncio com o host parado;

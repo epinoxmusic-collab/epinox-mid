@@ -13,7 +13,11 @@ jobs:
           cmake --version
           cmake --help | grep -i "visual studio" || true
       - name: Get JUCE
-        run: git clone --depth 1 https://github.com/juce-framework/JUCE external/JUCE
+        run: |
+          # JUCE fixo no commit que foi validado (builds reproduziveis; nao depende do branch principal)
+          git init -q external/JUCE
+          git -C external/JUCE fetch -q --depth 1 https://github.com/juce-framework/JUCE 70ab2dbca5af5768dea1c1c2de71cff9f74e7c85
+          git -C external/JUCE checkout -q FETCH_HEAD
       - name: Core tests (MSVC)
         run: |
           cmake -S . -B build-core
@@ -56,7 +60,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Get JUCE
-        run: git clone --depth 1 https://github.com/juce-framework/JUCE external/JUCE
+        run: |
+          # JUCE fixo no commit que foi validado (builds reproduziveis; nao depende do branch principal)
+          git init -q external/JUCE
+          git -C external/JUCE fetch -q --depth 1 https://github.com/juce-framework/JUCE 70ab2dbca5af5768dea1c1c2de71cff9f74e7c85
+          git -C external/JUCE checkout -q FETCH_HEAD
       - name: Core tests (AppleClang)
         run: |
           cmake -S . -B build-core -DCMAKE_BUILD_TYPE=Release
