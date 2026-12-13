@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 — 2026-12-13
+Somente testes e versão; nenhum gerador, preset, parâmetro ou comportamento do plugin mudou. Build e instalador para Windows e Mac (CI: `windows` e `macos`).
+- Testes dos presets mais rígidos: mínimo de 10 presets por vertente (antes 6) e nenhum preset pode ser cópia de outro (mesma vertente, tom, escala, tamanho, BPM, densidade, variação e clima). Auditoria dos 101 presets: nomes únicos, nenhuma cópia, BPM dentro da faixa de cada vertente.
+
 ## 1.0.0 — 2026-12-12
 Nota (2026-12-13, só CI, plugin idêntico): o JUCE agora é baixado numa versão exata (commit 70ab2db, a mesma que passou nos builds de Windows e Mac), em vez do branch principal; assim o build não quebra se o JUCE mudar.
 Versão final do roteiro: acabamento e validação. Nenhum gerador, preset ou parâmetro musical mudou. Build e instalador para Windows e Mac (CI: `windows` e `macos`).

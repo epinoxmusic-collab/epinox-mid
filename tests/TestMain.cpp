@@ -1407,8 +1407,14 @@ static void testPresets() {
     {  // todas as vertentes tem presets (pelo menos 3 cada)
         int perGenre[gen::kGenreCount] = {};
         for (const auto& f : table) ++perGenre[static_cast<int>(f.genre)];
-        for (int c : perGenre) CHECK(c >= 6);
+        for (int c : perGenre) CHECK(c >= 10);  // v1.0.1: pelo menos 10 por vertente
     }
+    for (std::size_t i = 0; i < table.size(); ++i)  // v1.0.1: nenhum preset e copia de outro
+        for (std::size_t j = 0; j < i; ++j) {
+            const auto &a = table[i], &b = table[j];
+            CHECK(!(a.genre == b.genre && a.key == b.key && a.scaleId == b.scaleId && a.bars == b.bars &&
+                    a.bpm == b.bpm && a.density == b.density && a.variation == b.variation && a.mood == b.mood));
+        }
     std::set<std::string> names;
     bool anyNoDrums = false, anyDrums = false;
     for (std::size_t i = 0; i < table.size(); ++i) {
