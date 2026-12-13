@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2 — 2026-12-13
+Só CI e versão; plugin idêntico ao da 1.0.1. Build e instalador para Windows e Mac.
+- CI: novo passo informativo com o pluginval (nível 5, sem testes de janela) no Windows e no Mac, para checar o VST3 num validador externo. Não bloqueia o build; o resultado aparece no log do job.
+
 ## 1.0.1 — 2026-12-13
 Somente testes e versão; nenhum gerador, preset, parâmetro ou comportamento do plugin mudou. Build e instalador para Windows e Mac (CI: `windows` e `macos`).
 - Testes dos presets mais rígidos: mínimo de 10 presets por vertente (antes 6) e nenhum preset pode ser cópia de outro (mesma vertente, tom, escala, tamanho, BPM, densidade, variação e clima). Auditoria dos 101 presets: nomes únicos, nenhuma cópia, BPM dentro da faixa de cada vertente.
