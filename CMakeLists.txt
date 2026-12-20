@@ -1,12 +1,13 @@
 cmake_minimum_required(VERSION 3.22)
 
-# macOS: binario universal (Apple Silicon + Intel), minimo macOS 11. Precisa vir antes de project().
+# macOS: binario universal (Apple Silicon + Intel). Minimo macOS 10.13 na parte Intel (Ableton Live 10.1+ em Macs
+# antigos e via Rosetta); a parte Apple Silicon comeca no macOS 11 por definicao. Precisa vir antes de project().
 if(APPLE)
   set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Arquiteturas do macOS" FORCE)
-  set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "macOS minimo" FORCE)
+  set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "macOS minimo" FORCE)
 endif()
 
-project(EpinoxMidi VERSION 1.0.4 LANGUAGES C CXX)
+project(EpinoxMidi VERSION 1.0.5 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

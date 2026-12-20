@@ -12,13 +12,15 @@
 [Setup]
 AppId={{B7E1A3C2-5D4F-4E8A-9C61-0E91A0000002}
 AppName=EPINOX MIDI
-AppVersion=1.0.4
+AppVersion=1.0.5
 AppPublisher=Epinox Music
 DefaultDirName={commoncf64}\VST3
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 Uninstallable=yes
 ArchitecturesAllowed=x64compatible
+; Windows 10 (1607) ou mais novo: minimo do JUCE usado no build
+MinVersion=10.0.14393
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=installer-out
 OutputBaseFilename=EpinoxMidi-Setup

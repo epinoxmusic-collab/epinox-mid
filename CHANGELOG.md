@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.5 — 2026-12-20
+Compatibilidade com o Ableton Live 10.1 ou mais novo (antes o alvo declarado era só o Live 12). Gerador, presets, parâmetros e interface idênticos à 1.0.4. Build e instalador para Windows e Mac.
+- **Mac:** o mínimo caiu de macOS 11 para **macOS 10.13** na parte Intel do binário universal (a parte Apple Silicon continua no macOS 11, que é o primeiro com esse chip). Com macOS 11 o plugin não abria em Macs com macOS 10.13 a 10.15, onde o Live 10 costuma rodar. O `.pkg` agora recusa instalar abaixo do 10.13 em vez de instalar um plugin que não abre.
+- **Windows:** o instalador agora exige Windows 10 (1607) ou mais novo, que é o mínimo do JUCE usado; antes instalava num Windows 7/8 onde o plugin não abriria.
+- CI: confere no binário do Mac que a parte Intel está em 10.13 e a Apple Silicon em 11.0; falha se não estiver.
+- Limites que não dependem do plugin: o **Live 10.0.x não abre VST3** (o suporte a VST3 chegou no Live 10.1), então é preciso atualizar para o 10.1 ou mais novo (gratuito para quem tem o Live 10). O Live 10 é só Intel: num Mac Apple Silicon ele roda pelo Rosetta e carrega a parte Intel do plugin.
+- Não testado: Ableton Live 10/11, Mac real com macOS 10.13 a 10.15 e o crash do Live 12.0.1 (continua aguardando reteste com o log da 1.0.4).
+
 ## 1.0.4 — 2026-12-13
 Correção de robustez após relato de fechamento do Ableton Live 12.0.1 ao carregar/usar o plugin. A causa exata ainda NÃO foi confirmada (não reproduzível fora do Ableton); esta versão remove os riscos concretos encontrados e acrescenta um log para identificar a causa se o problema continuar. Não testado no Ableton. Build e instalador para Windows e Mac.
 - Nenhuma exceção atravessa mais para o host: `regenerate`, o timer, `setStateInformation` e `processBlock` capturam erros (o núcleo lança `std::invalid_argument` em casos inválidos; antes isso derrubaria o programa). Em erro, a composição anterior continua tocando.

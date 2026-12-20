@@ -88,6 +88,12 @@ jobs:
           BUNDLE=$(find build-plugin -type d -name EpinoxMidi.vst3 | head -1)
           echo "Versao $VER, bundle: $BUNDLE"
           lipo -archs "$BUNDLE/Contents/MacOS/EpinoxMidi"
+          # Compatibilidade (v1.0.5): parte Intel abre no macOS 10.13+, parte Apple Silicon no 11+
+          BIN="$BUNDLE/Contents/MacOS/EpinoxMidi"
+          vtool -arch x86_64 -show-build "$BIN"
+          vtool -arch arm64 -show-build "$BIN"
+          vtool -arch x86_64 -show-build "$BIN" | grep -Eq "(minos|version)[[:space:]]+10\.13" || { echo "ERRO: x86_64 nao esta em macOS 10.13"; exit 1; }
+          vtool -arch arm64 -show-build "$BIN" | grep -Eq "minos[[:space:]]+11\.0" || { echo "ERRO: arm64 nao esta em macOS 11.0"; exit 1; }
           codesign --force --deep -s - "$BUNDLE"
           codesign --verify --deep --strict "$BUNDLE"
           mkdir -p installer-out
@@ -96,6 +102,7 @@ jobs:
             --scripts installer-mac \
             --identifier com.epinoxmusic.midi.vst3 \
             --version "$VER" \
+            --min-os-version 10.13 \
             installer-out/EpinoxMidi-Mac.pkg
           ditto -c -k --keepParent "$BUNDLE" installer-out/EpinoxMidi-Mac-VST3.zip
           pkgutil --payload-files installer-out/EpinoxMidi-Mac.pkg | head -5

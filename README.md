@@ -1,11 +1,11 @@
 # EPINOX MIDI
 
 Sistema inteligente de composição MIDI para Techno, Melodic Techno e Progressive Techno.
-Plugin VST3 (JUCE, C++20) para Ableton Live 12, com um core de teoria musical independente de JUCE.
+Plugin VST3 (JUCE, C++20) para Ableton Live 10.1 ou mais novo (10.1, 11 e 12), com um core de teoria musical independente de JUCE.
 
 **EPINOX MUSIC TECHNOLOGY** — Technology with purpose. Music without limits.
 
-## Estado (v1.0.4)
+## Estado (v1.0.5)
 | Fase | Módulo | Estado |
 |---|---|---|
 | 1 | MIDI Core (notas, pistas, export SMF) | feito, testado |
@@ -61,5 +61,5 @@ O alvo visual está em `docs/ui-mockup.png`. A v1.0.0 fecha o roteiro: validaç�
 ## Instalação (Windows e Mac)
 O plugin é sempre entregue para os dois sistemas. O CI (`.github/workflows/build.yml`) gera:
 - **Windows:** `EpinoxMidi-Setup.exe` (artefato `epinox-midi-vst3`), instala em `C:\Program Files\Common Files\VST3`.
-- **Mac:** `EpinoxMidi-Mac.pkg` (artefato `epinox-midi-mac`), binário universal Apple Silicon + Intel, macOS 11 ou mais novo, instala em `/Library/Audio/Plug-Ins/VST3`. Também há `EpinoxMidi-Mac-VST3.zip` com o bundle, para instalação manual.
+- **Mac:** `EpinoxMidi-Mac.pkg` (artefato `epinox-midi-mac`), binário universal Apple Silicon + Intel, macOS 10.13 ou mais novo (Apple Silicon: macOS 11+), instala em `/Library/Audio/Plug-Ins/VST3`. Também há `EpinoxMidi-Mac-VST3.zip` com o bundle, para instalação manual.
 - O pacote do Mac é assinado só "ad hoc" (sem Apple Developer ID e sem notarização). Se o macOS bloquear o instalador, clique com o botão direito no `.pkg` e escolha *Abrir*, ou vá em Ajustes do Sistema > Privacidade e Segurança > *Abrir mesmo assim*. Notarizar exige uma conta Apple Developer paga.
