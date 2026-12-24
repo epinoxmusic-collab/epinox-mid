@@ -310,6 +310,24 @@ int main() {
         const auto log = epinox_log::file().existsAsFile() ? epinox_log::file().loadFileAsString() : juce::String();
         EXPECT(!log.contains("ERRO"), "log com erro: " + log.fromFirstOccurrenceOf("ERRO", true, false).upToFirstOccurrenceOf("\n", false, false));
     }
+#if JUCE_WINDOWS
+    // ---------------- 8. janela de verdade no Windows: tem que abrir com o renderizador por software (v1.0.6)
+    {
+        EpinoxProcessor p;
+        std::unique_ptr<juce::AudioProcessorEditor> ed(p.createEditor());
+        ed->addToDesktop(juce::ComponentPeer::windowHasTitleBar);
+        ed->setVisible(true);
+        pump(300);
+        auto* peer = ed->getPeer();
+        EXPECT(peer != nullptr, "janela nao abriu");
+        if (peer != nullptr) {
+            const auto name = peer->getAvailableRenderingEngines()[peer->getCurrentRenderingEngine()];
+            std::printf("renderizador da janela: %s\n", name.toRawUTF8());
+            EXPECT(name == "Software Renderer", "renderizador errado: " + name);
+        }
+        ed->removeFromDesktop();
+    }
+#endif
     std::printf("%d verificacoes, %d falhas\n", g_checks, g_fail);
     return g_fail == 0 ? 0 : 1;
 }

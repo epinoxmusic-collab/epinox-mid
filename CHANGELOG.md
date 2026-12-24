@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.6 — 2026-12-24
+Corrige o fechamento do Ableton no Windows ao abrir o plugin (causa confirmada nos relatórios de crash do PC do Giliard). Gerador, presets, parâmetros e aparência iguais à 1.0.5. Build e instalador para Windows e Mac.
+- **Causa:** os 9 relatórios de crash com plugins Epinox abertos (EPINOX MIDI 1.0.0, MOTION FX 1.1.0 e VOX ENGINE 0.19.x, de 13/12 a 24/12) param no mesmo lugar: `nvwgf2umx.dll`, o driver de vídeo da NVIDIA (versão 353.62, de 2015, placa GT 750M), chamado pelo Direct2D (`d2d1.dll`) que o JUCE 8 usa para desenhar a janela do plugin. Os outros plugins (Serum etc.) não usam esse caminho, por isso só os Epinox derrubavam o Live.
+- **Correção:** no Windows a janela agora é desenhada por software (GDI), sem a placa de vídeo. O build ajusta o JUCE fixo e para com erro se o trecho mudar; o editor confere de novo ao abrir e grava no log qual renderizador ficou (`janela: renderizador Software Renderer`).
+- CI: o `EpinoxPluginCheck` abre uma janela de verdade no Windows e falha se ela não estiver no renderizador por software.
+- Mac não muda (não usa Direct2D).
+- Os plugins EPINOX MOTION FX e EPINOX VOX ENGINE têm a mesma causa e precisam da mesma correção nos repositórios deles (não estão acessíveis daqui).
+- Não testado: no PC do Giliard e no Ableton. A interface por software pode ficar um pouco mais lenta em zoom alto.
+
 ## 1.0.5 — 2026-12-20
 Compatibilidade com o Ableton Live 10.1 ou mais novo (antes o alvo declarado era só o Live 12). Gerador, presets, parâmetros e interface idênticos à 1.0.4. Build e instalador para Windows e Mac.
 - **Mac:** o mínimo caiu de macOS 11 para **macOS 10.13** na parte Intel do binário universal (a parte Apple Silicon continua no macOS 11, que é o primeiro com esse chip). Com macOS 11 o plugin não abria em Macs com macOS 10.13 a 10.15, onde o Live 10 costuma rodar. O `.pkg` agora recusa instalar abaixo do 10.13 em vez de instalar um plugin que não abre.

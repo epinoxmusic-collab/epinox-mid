@@ -66,6 +66,7 @@ public:
     ~EpinoxEditor() override;
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void parentHierarchyChanged() override;  // v1.0.6: garante o renderizador por software no Windows
     void selectPage(int page);  // usado pelo menu lateral e pela ferramenta de captura de tela
 
 private:

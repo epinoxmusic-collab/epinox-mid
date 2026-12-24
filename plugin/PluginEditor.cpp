@@ -970,6 +970,21 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
     epinox_log::write("editor criado " + juce::String(getWidth()) + "x" + juce::String(getHeight()));
 }
 
+void EpinoxEditor::parentHierarchyChanged() {
+    juce::AudioProcessorEditor::parentHierarchyChanged();
+#if JUCE_WINDOWS
+    try {
+        if (auto* peer = getPeer()) {
+            if (peer->getCurrentRenderingEngine() != 0) peer->setCurrentRenderingEngine(0);
+            const auto names = peer->getAvailableRenderingEngines();
+            epinox_log::write("janela: renderizador " + names[peer->getCurrentRenderingEngine()]);
+        }
+    } catch (...) {
+        epinox_log::write("ERRO ao escolher o renderizador");
+    }
+#endif
+}
+
 EpinoxEditor::~EpinoxEditor() {
     epinox_log::write("editor fechado");
     stopTimer();

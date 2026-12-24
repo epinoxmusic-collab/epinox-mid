@@ -2,6 +2,23 @@ cmake_minimum_required(VERSION 3.22)
 
 # JUCE e clonado em external/JUCE (o CI faz isso; localmente: git clone --depth 1 https://github.com/juce-framework/JUCE external/JUCE)
 if(NOT TARGET juce::juce_audio_utils)
+  # v1.0.6: no Windows o JUCE 8 desenha a janela com Direct2D (placa de video). Em drivers antigos (ex.: NVIDIA 353.62,
+  # GT 750M) isso derruba o Ableton dentro de nvwgf2umx.dll. Aqui o JUCE passa a abrir a janela com o renderizador
+  # por software (GDI), o mesmo que ele ja usa no Wine. Se o JUCE mudar e o trecho nao for encontrado, o build para.
+  set(_epx_win "${CMAKE_CURRENT_SOURCE_DIR}/../external/JUCE/modules/juce_gui_basics/native/juce_Windowing_windows.cpp")
+  file(READ "${_epx_win}" _epx_src)
+  set(_epx_old "const auto renderer = juce_isRunningInWine() ? 0 : 1;")
+  set(_epx_new "const auto renderer = 0; // EPINOX: software renderer (Direct2D derruba drivers antigos)")
+  string(FIND "${_epx_src}" "${_epx_new}" _epx_done)
+  if(_epx_done EQUAL -1)
+    string(FIND "${_epx_src}" "${_epx_old}" _epx_pos)
+    if(_epx_pos EQUAL -1)
+      message(FATAL_ERROR "EPINOX: trecho do renderizador nao encontrado no JUCE; revise a correcao da v1.0.6")
+    endif()
+    string(REPLACE "${_epx_old}" "${_epx_new}" _epx_src "${_epx_src}")
+    file(WRITE "${_epx_win}" "${_epx_src}")
+    message(STATUS "EPINOX: JUCE ajustado para o renderizador por software no Windows")
+  endif()
   add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../external/JUCE ${CMAKE_BINARY_DIR}/JUCE)
 endif()
 
