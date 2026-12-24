@@ -8,6 +8,9 @@ jobs:
         shell: bash   # para no primeiro comando que falha
     steps:
       - uses: actions/checkout@v4
+      - name: Versao (para o nome dos downloads)
+        shell: bash
+        run: echo "VER=$(sed -n 's/^project([A-Za-z_]* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt | head -1)" >> "$GITHUB_ENV"
       - name: Show toolchain
         run: |
           cmake --version
@@ -53,11 +56,11 @@ jobs:
           "$SNAP" ui-snapshots
       - uses: actions/upload-artifact@v4
         with:
-          name: epinox-ui-windows
+          name: EPINOX-MIDI-v${{ env.VER }}-Windows-imagens-interface
           path: ui-snapshots
       - uses: actions/upload-artifact@v4
         with:
-          name: epinox-midi-vst3
+          name: EPINOX-MIDI-v${{ env.VER }}-Windows
           path: |
             build-plugin/plugin/EpinoxMidi_artefacts/Release/VST3
             installer-out/EPINOX-MIDI-v*-Windows-Setup.exe
@@ -66,6 +69,9 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Versao (para o nome dos downloads)
+        shell: bash
+        run: echo "VER=$(sed -n 's/^project([A-Za-z_]* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt | head -1)" >> "$GITHUB_ENV"
       - name: Get JUCE
         run: |
           # JUCE fixo no commit que foi validado (builds reproduziveis; nao depende do branch principal)
@@ -125,11 +131,11 @@ jobs:
           "$SNAP" ui-snapshots
       - uses: actions/upload-artifact@v4
         with:
-          name: epinox-ui-mac
+          name: EPINOX-MIDI-v${{ env.VER }}-Mac-imagens-interface
           path: ui-snapshots
       - uses: actions/upload-artifact@v4
         with:
-          name: epinox-midi-mac
+          name: EPINOX-MIDI-v${{ env.VER }}-Mac
           path: |
             installer-out/EPINOX-MIDI-v*-Mac.pkg
             installer-out/EPINOX-MIDI-v*-Mac-VST3.zip
@@ -138,6 +144,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Versao (para o nome dos downloads)
+        shell: bash
+        run: echo "VER=$(sed -n 's/^project([A-Za-z_]* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt | head -1)" >> "$GITHUB_ENV"
       - name: Core tests (GCC)
         run: |
           cmake -S . -B build-core -DCMAKE_BUILD_TYPE=Release

@@ -5,7 +5,7 @@ Plugin VST3 (JUCE, C++20) para Ableton Live 10.1 ou mais novo (10.1, 11 e 12), c
 
 **EPINOX MUSIC TECHNOLOGY** — Technology with purpose. Music without limits.
 
-## Estado (v1.0.7)
+## Estado (v1.1.0)
 | Fase | Módulo | Estado |
 |---|---|---|
 | 1 | MIDI Core (notas, pistas, export SMF) | feito, testado |
@@ -60,6 +60,6 @@ O alvo visual está em `docs/ui-mockup.png`. A v1.0.0 fecha o roteiro: validaç�
 
 ## Instalação (Windows e Mac)
 O plugin é sempre entregue para os dois sistemas. O CI (`.github/workflows/build.yml`) gera:
-- **Windows:** `EPINOX-MIDI-v<versão>-Windows-Setup.exe` (artefato `epinox-midi-vst3`), instala em `C:\Program Files\Common Files\VST3`.
-- **Mac:** `EPINOX-MIDI-v<versão>-Mac.pkg` (artefato `epinox-midi-mac`), binário universal Apple Silicon + Intel, macOS 10.13 ou mais novo (Apple Silicon: macOS 11+), instala em `/Library/Audio/Plug-Ins/VST3`. Também há `EPINOX-MIDI-v<versão>-Mac-VST3.zip` com o bundle, para instalação manual.
+- **Windows:** `EPINOX-MIDI-v<versão>-Windows-Setup.exe` (artefato `EPINOX-MIDI-v<versão>-Windows`), instala em `C:\Program Files\Common Files\VST3`.
+- **Mac:** `EPINOX-MIDI-v<versão>-Mac.pkg` (artefato `EPINOX-MIDI-v<versão>-Mac`), binário universal Apple Silicon + Intel, macOS 10.13 ou mais novo (Apple Silicon: macOS 11+), instala em `/Library/Audio/Plug-Ins/VST3`. Também há `EPINOX-MIDI-v<versão>-Mac-VST3.zip` com o bundle, para instalação manual.
 - O pacote do Mac é assinado só "ad hoc" (sem Apple Developer ID e sem notarização). Se o macOS bloquear o instalador, clique com o botão direito no `.pkg` e escolha *Abrir*, ou vá em Ajustes do Sistema > Privacidade e Segurança > *Abrir mesmo assim*. Notarizar exige uma conta Apple Developer paga.

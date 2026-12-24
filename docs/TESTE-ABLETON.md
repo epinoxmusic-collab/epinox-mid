@@ -2,9 +2,9 @@
 
 **Versões do Ableton (v1.0.5):** o plugin precisa do Live **10.1 ou mais novo** (o 10.0 não abre VST3; o update para o 10.1 é gratuito). No Live 10/11, ative o VST3 em *Preferências → Plug-ins → Use VST3 Plug-in System Folders* e clique em *Rescan*. Se puder, repita os passos abaixo em cada versão que você usa e anote qual versão do Live e do sistema.
 
-**Windows:** instale o `EPINOX-MIDI-v<versão>-Windows-Setup.exe` do artefato `epinox-midi-vst3` do último CI verde (o instalador copia
+**Windows:** instale o `EPINOX-MIDI-v<versão>-Windows-Setup.exe` do artefato `EPINOX-MIDI-v<versão>-Windows` do último CI verde (o instalador copia
 `EpinoxMidi.vst3` para `C:\Program Files\Common Files\VST3`).
-**Mac:** instale o `EPINOX-MIDI-v<versão>-Mac.pkg` do artefato `epinox-midi-mac` (copia o VST3 para `/Library/Audio/Plug-Ins/VST3`). O pacote não é
+**Mac:** instale o `EPINOX-MIDI-v<versão>-Mac.pkg` do artefato `EPINOX-MIDI-v<versão>-Mac` (copia o VST3 para `/Library/Audio/Plug-Ins/VST3`). O pacote não é
 notarizado: se o macOS bloquear, botão direito no `.pkg` > *Abrir*, ou Ajustes do Sistema > Privacidade e Segurança > *Abrir mesmo assim*.
 Em *Settings > Plug-ins* (Mac: *Preferences > Plug-ins*), ative os VST3 de sistema e clique em **Rescan**.
 Use um projeto **novo** (um projeto antigo pode restaurar o estado salvo de uma versão velha).

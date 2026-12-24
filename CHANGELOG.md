@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0 — 2026-12-24
+Pacote techno: 30 presets novos (total 131). Gerador, parâmetros e os 101 presets anteriores iguais à 1.0.7. Build e instalador para Windows e Mac.
+- 30 presets de techno: 16 em Techno (Peak Time, Hard/Schranz, Hardgroove, Acid, Industrial, Dub, Hypnotic), 7 em Melodic Techno, 4 em Minimal e 3 em Progressive.
+- Downloads do GitHub com a versão no nome: `EPINOX-MIDI-v1.1.0-Windows` e `EPINOX-MIDI-v1.1.0-Mac` (e as imagens da interface).
+- Testes: núcleo 28.068.362 verificações e `EpinoxPluginCheck` 104.907 no Linux, 0 falhas (os 131 presets geram composições diferentes entre si e carregam no plugin).
+- Não testado: no Ableton e num Mac real.
+
 ## 1.0.7 — 2026-12-24
 Marca nova, no padrão do SHUTTER FX e do MOTION FX. Gerador, presets e parâmetros iguais à 1.0.6. Build e instalador para Windows e Mac.
 - Cabeçalho: logo **EPINOX** (imagem embutida) e, ao lado, **MIDI** em letras finas e geométricas em verde neon, com a mesma largura, a mesma altura e a mesma base do EPINOX. O letreiro antigo ("EPINOX MIDI / EPINOX MUSIC" e o anel) foi retirado da arte de capa; a paisagem continua.

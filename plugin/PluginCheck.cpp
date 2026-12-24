@@ -216,7 +216,7 @@ int main() {
         FakeHost host;
         p.setPlayHead(&host);
         const int n = static_cast<int>(epinox::gen::factoryPresets().size());
-        EXPECT(n == 101, "presets: " + juce::String(n));
+        EXPECT(n == 131, "presets: " + juce::String(n));
         for (int i = 0; i < n; ++i) {
             p.applyFactoryPreset(i);
             pump(60);

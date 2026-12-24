@@ -1403,7 +1403,7 @@ static void testDrums() {
 static void testPresets() {
     using namespace epinox;
     const auto& table = gen::factoryPresets();
-    CHECK(table.size() == 101);
+    CHECK(table.size() == 131);
     {  // todas as vertentes tem presets (pelo menos 3 cada)
         int perGenre[gen::kGenreCount] = {};
         for (const auto& f : table) ++perGenre[static_cast<int>(f.genre)];
