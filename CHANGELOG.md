@@ -1,5 +1,8 @@
 # Changelog
 
+## Infra — 2026-12-24 (sem nova versão do plugin; continua 1.0.6)
+- Instaladores com o nome do plugin e a versão no arquivo: `EPINOX-MIDI-v1.0.6-Windows-Setup.exe`, `EPINOX-MIDI-v1.0.6-Mac.pkg` e `EPINOX-MIDI-v1.0.6-Mac-VST3.zip` (antes `EpinoxMidi-Setup.exe` / `EpinoxMidi-Mac.pkg`). A versão vem do `AppVersion` do `.iss` (Windows) e do `CMakeLists.txt` (Mac).
+
 ## 1.0.6 — 2026-12-24
 Corrige o fechamento do Ableton no Windows ao abrir o plugin (causa confirmada nos relatórios de crash do PC do Giliard). Gerador, presets, parâmetros e aparência iguais à 1.0.5. Build e instalador para Windows e Mac.
 - **Causa:** os 9 relatórios de crash com plugins Epinox abertos (EPINOX MIDI 1.0.0, MOTION FX 1.1.0 e VOX ENGINE 0.19.x, de 13/12 a 24/12) param no mesmo lugar: `nvwgf2umx.dll`, o driver de vídeo da NVIDIA (versão 353.62, de 2015, placa GT 750M), chamado pelo Direct2D (`d2d1.dll`) que o JUCE 8 usa para desenhar a janela do plugin. Os outros plugins (Serum etc.) não usam esse caminho, por isso só os Epinox derrubavam o Live.

@@ -43,7 +43,7 @@ ctest --test-dir build-core -C Release --output-on-failure
 cmake -S . -B build-plugin -DEPINOX_BUILD_PLUGIN=ON
 cmake --build build-plugin --config Release --target EpinoxMidi_VST3
 ```
-O VST3 sai em `build-plugin/plugin/EpinoxMidi_artefacts/Release/VST3/`. O CI (GitHub Actions) gera também o `EpinoxMidi-Setup.exe`.
+O VST3 sai em `build-plugin/plugin/EpinoxMidi_artefacts/Release/VST3/`. O CI (GitHub Actions) gera também o `EPINOX-MIDI-v<versão>-Windows-Setup.exe`.
 
 ## CLI
 ```
@@ -60,6 +60,6 @@ O alvo visual está em `docs/ui-mockup.png`. A v1.0.0 fecha o roteiro: validaç�
 
 ## Instalação (Windows e Mac)
 O plugin é sempre entregue para os dois sistemas. O CI (`.github/workflows/build.yml`) gera:
-- **Windows:** `EpinoxMidi-Setup.exe` (artefato `epinox-midi-vst3`), instala em `C:\Program Files\Common Files\VST3`.
-- **Mac:** `EpinoxMidi-Mac.pkg` (artefato `epinox-midi-mac`), binário universal Apple Silicon + Intel, macOS 10.13 ou mais novo (Apple Silicon: macOS 11+), instala em `/Library/Audio/Plug-Ins/VST3`. Também há `EpinoxMidi-Mac-VST3.zip` com o bundle, para instalação manual.
+- **Windows:** `EPINOX-MIDI-v<versão>-Windows-Setup.exe` (artefato `epinox-midi-vst3`), instala em `C:\Program Files\Common Files\VST3`.
+- **Mac:** `EPINOX-MIDI-v<versão>-Mac.pkg` (artefato `epinox-midi-mac`), binário universal Apple Silicon + Intel, macOS 10.13 ou mais novo (Apple Silicon: macOS 11+), instala em `/Library/Audio/Plug-Ins/VST3`. Também há `EPINOX-MIDI-v<versão>-Mac-VST3.zip` com o bundle, para instalação manual.
 - O pacote do Mac é assinado só "ad hoc" (sem Apple Developer ID e sem notarização). Se o macOS bloquear o instalador, clique com o botão direito no `.pkg` e escolha *Abrir*, ou vá em Ajustes do Sistema > Privacidade e Segurança > *Abrir mesmo assim*. Notarizar exige uma conta Apple Developer paga.

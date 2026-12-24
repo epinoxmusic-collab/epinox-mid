@@ -60,7 +60,7 @@ jobs:
           name: epinox-midi-vst3
           path: |
             build-plugin/plugin/EpinoxMidi_artefacts/Release/VST3
-            installer-out/EpinoxMidi-Setup.exe
+            installer-out/EPINOX-MIDI-v*-Windows-Setup.exe
 
   macos:
     runs-on: macos-latest
@@ -103,9 +103,9 @@ jobs:
             --identifier com.epinoxmusic.midi.vst3 \
             --version "$VER" \
             --min-os-version 10.13 \
-            installer-out/EpinoxMidi-Mac.pkg
-          ditto -c -k --keepParent "$BUNDLE" installer-out/EpinoxMidi-Mac-VST3.zip
-          pkgutil --payload-files installer-out/EpinoxMidi-Mac.pkg | head -5
+            installer-out/EPINOX-MIDI-v$VER-Mac.pkg
+          ditto -c -k --keepParent "$BUNDLE" installer-out/EPINOX-MIDI-v$VER-Mac-VST3.zip
+          pkgutil --payload-files installer-out/EPINOX-MIDI-v$VER-Mac.pkg | head -5
       - name: Validação do plugin (MIDI, CC, estado, presets, layout)
         run: |
           cmake --build build-plugin --target EpinoxPluginCheck --parallel
@@ -131,8 +131,8 @@ jobs:
         with:
           name: epinox-midi-mac
           path: |
-            installer-out/EpinoxMidi-Mac.pkg
-            installer-out/EpinoxMidi-Mac-VST3.zip
+            installer-out/EPINOX-MIDI-v*-Mac.pkg
+            installer-out/EPINOX-MIDI-v*-Mac-VST3.zip
 
   linux-core:
     runs-on: ubuntu-latest
