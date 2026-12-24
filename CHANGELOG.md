@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.7 — 2026-12-24
+Marca nova, no padrão do SHUTTER FX e do MOTION FX. Gerador, presets e parâmetros iguais à 1.0.6. Build e instalador para Windows e Mac.
+- Cabeçalho: logo **EPINOX** (imagem embutida) e, ao lado, **MIDI** em letras finas e geométricas em verde neon, com a mesma largura, a mesma altura e a mesma base do EPINOX. O letreiro antigo ("EPINOX MIDI / EPINOX MUSIC" e o anel) foi retirado da arte de capa; a paisagem continua.
+- Verde da marca unificado com os outros plugins Epinox (`#39ff6a`, fundo `#06080a`).
+- Marca num arquivo compartilhado entre os plugins Epinox (`plugin/EpinoxBrand.h`).
+- Instaladores: `EPINOX-MIDI-v1.0.7-Windows-Setup.exe` e `EPINOX-MIDI-v1.0.7-Mac.pkg`.
+- Não testado: no Ableton e num Mac real.
+
 ## Infra — 2026-12-24 (sem nova versão do plugin; continua 1.0.6)
 - Instaladores com o nome do plugin e a versão no arquivo: `EPINOX-MIDI-v1.0.6-Windows-Setup.exe`, `EPINOX-MIDI-v1.0.6-Mac.pkg` e `EPINOX-MIDI-v1.0.6-Mac-VST3.zip` (antes `EpinoxMidi-Setup.exe` / `EpinoxMidi-Mac.pkg`). A versão vem do `AppVersion` do `.iss` (Windows) e do `CMakeLists.txt` (Mac).
 

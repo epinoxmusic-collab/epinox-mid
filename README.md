@@ -5,7 +5,7 @@ Plugin VST3 (JUCE, C++20) para Ableton Live 10.1 ou mais novo (10.1, 11 e 12), c
 
 **EPINOX MUSIC TECHNOLOGY** — Technology with purpose. Music without limits.
 
-## Estado (v1.0.6)
+## Estado (v1.0.7)
 | Fase | Módulo | Estado |
 |---|---|---|
 | 1 | MIDI Core (notas, pistas, export SMF) | feito, testado |

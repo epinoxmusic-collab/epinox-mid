@@ -3,6 +3,8 @@
 
 #include <BinaryData.h>
 
+#include "EpinoxBrand.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -11,14 +13,14 @@
 
 namespace {
 // ---- paleta (verde neon sobre preto, como o mockup)
-const juce::Colour kBg(0xff030705), kNeon(0xff22f068), kMint(0xff3dffb0), kDim(0xff86998a), kText(0xffe6f0e8);
+const juce::Colour kBg(0xff06080a), kNeon(0xff39ff6a), kMint(0xff3dffb0), kDim(0xff86998a), kText(0xffe6f0e8);
 const juce::Colour kGold(0xffffc83d);
 
 juce::Font fontOf(float h, int style = juce::Font::plain) { return juce::Font(juce::FontOptions(h, style)); }
 juce::String T(const char* utf8) { return juce::String::fromUTF8(utf8); }  // textos em portugues (UTF-8)
 
 // cor de cada camada (mesma ordem de kLayerDefs: lead, acordes, baixo, sub, arp, pads, percussao)
-const juce::Colour kLayerColours[7] = {juce::Colour(0xff22f068), juce::Colour(0xff4da6ff), juce::Colour(0xffb36bff),
+const juce::Colour kLayerColours[7] = {juce::Colour(0xff39ff6a), juce::Colour(0xff4da6ff), juce::Colour(0xffb36bff),
                                        juce::Colour(0xff00c2a8), juce::Colour(0xffffa21f), juce::Colour(0xffff6fae),
                                        juce::Colour(0xffffd54a)};
 
@@ -611,6 +613,7 @@ EpinoxEditor::EpinoxEditor(EpinoxProcessor& p)
       roll_(p) {
     setLookAndFeel(look_.get());
     header_ = juce::ImageFileFormat::loadFrom(BinaryData::header_jpg, static_cast<size_t>(BinaryData::header_jpgSize));
+    logo_ = juce::ImageCache::getFromMemory(BinaryData::epinoxlogo_png, BinaryData::epinoxlogo_pngSize);
 
     // ---------------- combos
     {
@@ -1196,7 +1199,9 @@ void EpinoxEditor::paint(juce::Graphics& g) {
         g.setGradientFill(juce::ColourGradient(juce::Colours::transparentBlack, 0.0f, hr.getY() + hr.getHeight() * 0.55f, kBg, 0.0f, hr.getBottom(), false));
         g.fillRect(hr);
     }
-    txt(juce::String("v") + JucePlugin_VersionString, 242, 163, 200, 18, 13.0f, kMint.withAlpha(0.85f));
+    // marca: logo EPINOX + MIDI em letras finas, mesma largura e mesma base (EpinoxBrand.h, igual nos plugins Epinox)
+    epinox::brand::drawHeader(g, logo_, rf(64, 34, 323, 100), "MIDI", "", s, true);
+    txt(juce::String("v") + JucePlugin_VersionString, 68, 146, 200, 18, 13.0f, kMint.withAlpha(0.85f));
 
     // ---- barra superior
     glassPanel(g, rf(18, 252, 1637, 88), 30.0f * s);

@@ -92,6 +92,7 @@ private:
     EpinoxProcessor& proc_;
     std::unique_ptr<Look> look_;
     juce::Image header_;
+    juce::Image logo_;
     float s_ = 1.0f;  // pixels por unidade do mockup
     juce::ComponentBoundsConstrainer constrainer_;
     juce::TooltipWindow tooltip_{this, 700};  // mostra as dicas (tooltips) dos controles
